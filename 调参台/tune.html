@@ -107,6 +107,17 @@
   .err{color:var(--red)}
   .warn{color:var(--amber)}
   .hint{font-size:11.5px; color:#5b6675; margin-top:8px; line-height:1.6}
+
+  #warn{
+    display:none; margin:12px 18px 0; padding:11px 14px; border-radius:10px;
+    background:#2a1013; border:1px solid #5c1f26; color:#ff9aa3;
+    font-size:13px; line-height:1.7;
+  }
+  #warn b{color:#ffc2c7}
+  #warn code{
+    background:#1a0b0d; padding:1px 6px; border-radius:4px;
+    font-family:Consolas,monospace; color:#ffd0d4;
+  }
   kbd{
     background:#1e2733; border:1px solid var(--line); border-bottom-width:2px;
     border-radius:4px; padding:1px 5px; font-size:11px; font-family:inherit;
@@ -122,6 +133,7 @@
 </header>
 
 <main>
+  <div id="warn"></div>
   <div class="grid">
     <div class="card">
       <h2>参数（改完立刻生效）</h2>
@@ -204,22 +216,50 @@ function setPill(state, text){
   document.getElementById('pillText').textContent = text;
 }
 
+function showWarn(html){
+  const w = document.getElementById('warn');
+  if (!w) return;
+  w.style.display = 'block';
+  w.innerHTML = html;
+}
+
 async function connect(){
   if (!('serial' in navigator)){
-    log('这个浏览器不支持 Web Serial，请用 Edge 或 Chrome 打开', 'err');
+    showWarn('<b>这个浏览器不支持直接开串口</b>（<code>navigator.serial</code> 不存在）。<br>' +
+             '请用 <b>Edge 或 Chrome</b> 打开 <code>' + location.origin + '/tune.html</code>。' +
+             '右侧内置预览、部分国产浏览器外壳都不支持。');
+    log('浏览器不支持 Web Serial', 'err');
     return;
   }
+
   try{
     port = await navigator.serial.requestPort();
     await port.open({ baudRate: 9600, flowControl: 'none' });
     writer = port.writable.getWriter();
     connected = true;
     setPill('on', '已连接 · 9600');
+    document.getElementById('warn').style.display = 'none';
     log('串口已打开，读取车端参数…', 'cal');
     readLoop();
     setTimeout(()=>send('?'), 300);
   }catch(e){
-    log('连接失败：' + (e.message || e), 'err');
+    const name = e.name || '';
+    const msg  = e.message || String(e);
+    let tip;
+    if (name === 'NotFoundError'){
+      tip = '没有选中串口。弹框里要选那个带 <b>蓝牙 / Bluetooth</b> 的 COM 口；' +
+            '如果列表是空的，说明系统里没有可用串口（先配对 HC-05）。';
+    } else if (name === 'SecurityError'){
+      tip = '被浏览器安全策略拦了。地址必须是 <code>127.0.0.1</code> 或 <code>localhost</code>，' +
+            '且浏览器是 Edge / Chrome。';
+    } else if (/Failed to open|Access denied|拒绝访问|busy/i.test(msg)){
+      tip = '串口打不开，最常见是被占用：<b>先把之前那个黑色命令行调参窗口关掉</b>' +
+            '，再关掉 Arduino IDE / 串口助手；另外确认 HC-05 灯是常亮（已连上），不是快闪。';
+    } else {
+      tip = '原因：' + msg;
+    }
+    showWarn('<b>连接失败</b><br>' + tip);
+    log('连接失败：' + msg, 'err');
     setPill('bad', '连接失败');
   }
 }
@@ -402,8 +442,22 @@ window.addEventListener('beforeunload', () => {
 
 buildParams();
 setPill('', '未连接');
+
+/* 一进来就查能力：浏览器不支持就直接顶红条，别让人在这儿白点 */
+(function precheck(){
+  if (!('serial' in navigator)){
+    showWarn('<b>这个浏览器打不开串口</b>（缺少 <code>navigator.serial</code>）。<br>' +
+      '请双击 <code>启动图形界面.bat</code>，用 <b>Edge 或 Chrome</b> 打开：<br>' +
+      '<a href="' + location.href + '" target="_blank" style="color:#ffd0d4">' +
+      location.href + '</a><br>' +
+      '右侧内置预览窗不支持串口，在它里面点是没反应的。');
+  } else if (!window.isSecureContext){
+    showWarn('<b>当前页面不是安全上下文</b>，浏览器不允许开串口。请用 <code>http://127.0.0.1</code> 打开。');
+  }
+})();
+
 log('点右上角「未连接」选择串口（选带 Bluetooth / 蓝牙 字样的那个）', 'warn');
-log('前提：HC-05 已和电脑配对；USB 线拔掉；手机 App 先断开', 'warn');
+log('前提：HC-05 已和电脑配对；USB 线拔掉；手机 App 先断开；命令行调参窗口先关掉', 'warn');
 </script>
 </body>
 </html>

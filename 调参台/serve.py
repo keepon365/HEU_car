@@ -16,13 +16,15 @@ import threading
 import time
 import webbrowser
 
-PORT = 8765
+BASE_PORT = 8765
+TRIES = 20
 HERE = os.path.dirname(os.path.abspath(__file__))
 os.chdir(HERE)
 
 
 def port_free(p):
     s = socket.socket()
+    s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         s.bind(('127.0.0.1', p))
         return True
@@ -37,15 +39,29 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass          # 不刷屏
 
 
-if port_free(PORT):
-    socketserver.TCPServer.allow_reuse_address = True
-    httpd = socketserver.TCPServer(('127.0.0.1', PORT), Handler)
-    threading.Thread(target=httpd.serve_forever, daemon=True).start()
-    print('服务已启动: http://127.0.0.1:%d/tune.html' % PORT)
+# 8765 被别的程序（或上一次没关的窗口）占着就往后找，不要傻等
+port = None
+for p in range(BASE_PORT, BASE_PORT + TRIES):
+    if port_free(p):
+        port = p
+        break
 
-webbrowser.open('http://127.0.0.1:%d/tune.html' % PORT)
-print('浏览器已打开。这个窗口不要关，关掉就停止服务了。')
-print('关闭方式：直接关掉这个黑窗口，或按 Ctrl+C。')
+if port is None:
+    print('8765~%d 全被占用了，先关掉别的调参窗口再试。' % (BASE_PORT + TRIES - 1))
+    input('按回车退出…')
+    raise SystemExit(1)
+
+socketserver.TCPServer.allow_reuse_address = True
+httpd = socketserver.TCPServer(('127.0.0.1', port), Handler)
+threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+url = 'http://127.0.0.1:%d/tune.html' % port
+print('服务已启动: ' + url)
+print('浏览器已自动打开。这个窗口不要关，关掉就停止服务了。')
+if port != BASE_PORT:
+    print('（8765 被占用，自动改用 %d，不影响使用）' % port)
+
+webbrowser.open(url)
 
 try:
     while True:
