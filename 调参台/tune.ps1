@@ -38,6 +38,7 @@ $script:RxLine    = New-Object 'System.Collections.Generic.List[byte]'
 $script:CurParam  = ''
 $script:Step      = 2
 $script:StopAt    = 0          # ticks，到点自动发 S
+$script:NextRepeat = 0         # ticks，下一次补帧的时刻（车端 450ms 会刹车，必须持续补）
 $script:Quiet     = $false
 $script:Running   = $false
 $script:Jobs      = New-Object System.Collections.ArrayList
@@ -78,7 +79,7 @@ function Say-Head([string]$text) {
 }
 
 # ------------------------------------------------------------------ 串口
-function Send-Cmd([string]$cmd) {
+function Send-Cmd([string]$cmd, [switch]$Quiet) {
     if ($null -eq $script:Sp -or -not $script:Sp.IsOpen) {
         Say '✗ 串口没打开' 'Red'
         return
@@ -86,16 +87,18 @@ function Send-Cmd([string]$cmd) {
     try {
         $script:Sp.Write($cmd + "`n")
 
-        # 日志文件里记下每一条真正发出去的命令 —— 这就是"电脑端的参数记录"
-        try { Add-Content -LiteralPath $script:LogPath -Value ('    TX> ' + $cmd) -Encoding UTF8 } catch { }
+        if (-not $Quiet) {
+            # 日志文件里记下每一条真正发出去的命令 —— 这就是"电脑端的参数记录"
+            try { Add-Content -LiteralPath $script:LogPath -Value ('    TX> ' + $cmd) -Encoding UTF8 } catch { }
 
-        if ($cmd -match '^([LRS])(\d+)$') {
-            [void]$script:Hist.Add([pscustomobject]@{
-                T = (Get-Date).ToString('HH:mm:ss')
-                K = $matches[1]
-                V = [int]$matches[2]
-            })
-            if ($script:Hist.Count -gt 300) { $script:Hist.RemoveAt(0) }
+            if ($cmd -match '^([LRS])(\d+)$') {
+                [void]$script:Hist.Add([pscustomobject]@{
+                    T = (Get-Date).ToString('HH:mm:ss')
+                    K = $matches[1]
+                    V = [int]$matches[2]
+                })
+                if ($script:Hist.Count -gt 300) { $script:Hist.RemoveAt(0) }
+            }
         }
     } catch {
         Say ('✗ 发送失败：' + $_.Exception.Message) 'Red'
@@ -356,8 +359,9 @@ function Invoke-Line([string]$raw) {
         $sec = 2.0
         if ($matches[1]) { $sec = [double]$matches[1] }
         Send-Cmd 'F'
+        $script:NextRepeat = 0
         $script:StopAt = [DateTime]::Now.AddSeconds($sec).Ticks
-        Say ('直线测试 ' + $sec + ' 秒 —— 松手不用管，到点自动停') 'Yellow'
+        Say ('直线测试 ' + $sec + ' 秒 —— 期间持续补帧，到点自动停') 'Yellow'
         return
     }
 
@@ -483,6 +487,15 @@ function Main {
     while ($script:Running) {
         Pump-Rx
 
+        # 直线测试/扫参期间必须持续补帧：
+        # 车端 450ms 收不到命令就自动刹车，只发一次 F 的话车只走 0.45 秒
+        # （2026-11-19 实测踩到：日志里 run 3 立刻跟了一条 [超时] 松手 451ms）。
+        $nowT = [DateTime]::Now.Ticks
+        if ($script:StopAt -gt 0 -and $nowT -lt $script:StopAt -and $nowT -ge $script:NextRepeat) {
+            $script:NextRepeat = [DateTime]::Now.AddMilliseconds(250).Ticks
+            Send-Cmd 'F' -Quiet
+        }
+
         # 到点停车
         if ($script:StopAt -gt 0 -and [DateTime]::Now.Ticks -ge $script:StopAt) {
             $script:StopAt = 0
@@ -506,6 +519,7 @@ function Main {
             Say-Head ('第 {0}/{1} 组：{2}，跑 {3} 秒' -f $job.Index, $job.Total, $job.Desc, $job.Sec)
             Send-Cmd $job.Cmd
             Start-Sleep -Milliseconds 150
+            $script:NextRepeat = 0
             Send-Cmd 'F'
             $script:StopAt = [DateTime]::Now.AddSeconds($job.Sec).Ticks
         }
