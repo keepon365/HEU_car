@@ -1,7 +1,7 @@
 {
-  "versionCode": 12,
-  "versionName": "3.1",
-  "note": "修复蓝牙链路假活：双向心跳检测 + 写超时自愈 + 自动重连",
-  "size": 54049,
-  "md5": "f27664b87c95093be40201355330081e"
+  "versionCode": 13,
+  "versionName": "4.0",
+  "note": "精简为纯遥控",
+  "size": 49953,
+  "md5": "aa6bcc5be03cabf7acffebdfc1ad303c"
 }

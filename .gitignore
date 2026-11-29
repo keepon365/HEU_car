@@ -1,1 +1,4 @@
 调参台/串口日志_*.txt
+android/build/
+build/
+串口日志_*.txt
