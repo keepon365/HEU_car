@@ -20,8 +20,22 @@
  *
  *  ---- 安全机制 -------------------------------------------------------------
  *    · 上电默认 4 颗舵机全部【泄力(detach)】，绝不擅自猛打到 90° 损坏连杆；
- *    · 已使能舵机全部采用【非阻塞平滑缓动】（默认 15ms/度），温柔不冲击；
+ *    · 已使能舵机全部采用【非阻塞平滑缓动】（默认 40ms/度，比旧版慢，
+ *      给阻力大的关节更多追赶时间），可用 V 命令调到 0~200；
+ *    · 泄力后再上力不再瞬移到目标：先在当前记忆角度上力，再缓动过去；
  *    · 随时发送 X 可【一键全轴急停泄力】，听到舵机滋滋堵转立刻敲 X！
+ *
+ *  ---- 关节类型（改舵机时只改文件头 GRIPPER_MODE）---------------------------
+ *    · B 底座固定 360°；G 夹爪当前=360°（GRIPPER_MODE=1）。
+ *    · 360° 轴：用 Y<速度> 调速，无角度定位；[POSE] 里输出带符号速度。
+ *    · 180° 轴：用角度命令/J 逼近/C 标定，输出纯角度。
+ *
+ *  ---- 抓取精度（180° 轴有效：S/E，及 GRIPPER_MODE=0 时的 G）----------------
+ *    · 输出统一走 writeMicroseconds()，标定时可修零点偏差；
+ *    · J<角度>  单向逼近：最后一段固定从低角度侧升到目标，消除齿轮回差；
+ *    · C<实测>  零点标定：发命令后量实际角度，告诉固件实测值，自动记偏移；
+ *    · C         打印各轴当前零点偏移。
+ *    · 标定值只存在于 RAM，掉电丢失；调好后把数值发给我写进 #define 固化。
  *
  *  ---- 串口监视器命令（9600 波特率，行结束符选 NL 或 CR+NL）-----------------
  *    B / S / E / G     选中当前调试关节（底座/右大臂/左前臂/夹爪）
@@ -30,15 +44,48 @@
  *    +  /  -           当前关节 +5° / -5°
  *    ++ / --           当前关节 +15° / -15°
  *    ]  /  [           当前关节 +1° / -1°（精调限位/零点）
+ *    J<角度>           当前 180° 关节单向逼近到该角度（抓取用，例：J90）
+ *    Y<速度>           选中 360° 轴后调速（-100~100，0 停，±8 很慢，±100 全速）
+ *                      当前 360° 轴：B 底座、G 夹爪（由 GRIPPER_MODE 决定）
+ *    C<实测角度>       当前 180° 关节零点标定（例：发 S90 量到 87°，再发 C87）
+ *    C                 打印各轴零点偏移
  *    D                 仅对当前选中关节泄力 (detach)
  *    X                 【急停】全部 4 颗舵机立刻泄力 (detach)
  *    M                 全部 4 颗舵机平滑回到参考中位 (B90 S90 E90 G60)
- *    V<ms>             设置缓动速度，单位 ms/度（默认 15，范围 0~60，越大越慢）
+ *    V<ms>             设置缓动速度，ms/度（默认 40，范围 0~200，越大越慢）
  *    P                 打印当前 4 轴角度快照（便于记录标定数据）
  *    ?                 打印状态表与命令帮助
  * ==========================================================================*/
 
 #include <Servo.h>
+
+/* ============================================================================
+ *  ★★★ 关节类型配置（唯一的开关，换舵机时只改这里）★★★
+ *
+ *  D2 底座 B：已换成 360° 连续舵机（固定，不随开关变）
+ *  D3 夹爪 G：原为 180° 位置舵机，现因机械结构换成 360° 连续舵机
+ *
+ *  GRIPPER_MODE  1 = 夹爪是 360° 连续舵机（当前硬件，Y 调速）
+ *                0 = 夹爪换回 180° 位置舵机（J 逼近 / C 标定 / 角度滑块）
+ *
+ *  换回 180° 时：把下面改成 0，重新编译烧录即可。
+ *  注意 Web 界面 arm.html 顶部也有同样的 GRIPPER_MODE，两处要一致。
+ * ==========================================================================*/
+#define GRIPPER_MODE 1
+
+/* ---- 抓取精度参数（180° 关节有效：S/E，以及 GRIPPER_MODE=0 时的 G）--------
+ *  APPROACH_DEG：单向逼近时先越过目标这么多度，再从下方升回目标，
+ *                让齿轮始终同侧啮合，消除回程间隙造成的落点漂移。
+ */
+const uint8_t APPROACH_DEG = 4;
+
+/* ---- 360° 连续舵机：精细慢速控制（适用于所有 is180=false 的轴）-------------
+ *  360° 舵机无角度概念，只有方向和转速：1500us=停，偏离越多转得越快。
+ *  STOP_US 是停止脉宽；速度 speed(-100~100) → 1500 + speed*5 us。
+ *  要极慢就给小 speed（如 Y8 → 1540us），要停发 Y0。
+ *  换舵机后若 Y0 停不住（自己缓慢转），把 STOP_US 调成该舵机的实际停止脉宽。
+ */
+const uint16_t STOP_US = 1500;
 
 /* ---- 4 路舵机引脚定义（ZYV6 扩展板 J1 / J2 / J3 / J9）---- */
 const uint8_t PIN_BASE     = 2;   // J1 -> D2  底座
@@ -67,20 +114,33 @@ struct Joint {
   uint8_t     curDeg;     // 当前输出角度
   uint8_t     targetDeg;  // 目标角度
   bool        attached;   // 是否处于上力状态
+  int8_t      zeroCal;    // 零点偏移（度）：实际角度 = 输出角度 + zeroCal
+  bool        is180;      // true=180° 位置舵机（可精密定位）；false=360° 连续旋转
 };
 
+/*  zeroCal：C<实测> 标定后得到。输出脉宽 = degToUs(deg + zeroCal)
+ *  is180 = false 的轴是 360° 连续舵机：不接受角度定位/标定/单向逼近，用 Y 调速。
+ *  B 固定 360°；G 由 GRIPPER_MODE 决定（见文件头配置区）。
+ */
 Joint joints[JOINT_COUNT] = {
-  { 'B', "Base(底座)",     "J1/D2",  PIN_BASE,     90, 90, 90, false },
-  { 'S', "Shoulder(右臂)", "J2/D7",  PIN_SHOULDER, 90, 90, 90, false },
-  { 'E', "Elbow(左臂)",    "J3/D12", PIN_ELBOW,    90, 90, 90, false },
-  { 'G', "Gripper(夹爪)",  "J9/D3",  PIN_GRIPPER,  60, 60, 60, false }
+  { 'B', "Base(底座)",     "J1/D2",  PIN_BASE,     90, 90, 90, false,  0, false },
+  { 'S', "Shoulder(右臂)", "J2/D7",  PIN_SHOULDER, 90, 90, 90, false,  0, true  },
+  { 'E', "Elbow(左臂)",    "J3/D12", PIN_ELBOW,    90, 90, 90, false,  0, true  },
+  { 'G', "Gripper(夹爪)",  "J9/D3",  PIN_GRIPPER,  60, 60, 60, false,  0, (GRIPPER_MODE == 0) }
 };
 
 Servo servos[JOINT_COUNT];
 
 uint8_t  activeJoint = J_BASE;
-uint16_t stepMs      = 15;      // 缓动步进间隔（ms / 度）
+uint16_t stepMs      = 40;      // 缓动步进间隔（ms / 度），越大越慢
 uint32_t lastStepMs  = 0;
+
+/* 单向逼近的两段状态：到位第一段后自动切到 finalDeg */
+bool    approachActive[JOINT_COUNT] = { false, false, false, false };
+uint8_t approachFinalDeg[JOINT_COUNT] = { 0, 0, 0, 0 };
+
+/* 360° 各轴当前速度（供 [POSE] 输出）；180° 轴不用 */
+int8_t  jointSpeeds[JOINT_COUNT] = { 0, 0, 0, 0 };
 
 char    cmdBuf[24];
 uint8_t cmdLen = 0;
@@ -95,6 +155,56 @@ uint8_t clampDeg(int16_t deg)
   return (uint8_t)deg;
 }
 
+/* Servo 库默认角度到脉宽的映射（与 servo.write(deg) 完全一致）：
+ *   0°  -> 544us
+ *   180° -> 2400us
+ *   us = 544 + deg * 1856 / 180
+ * 改用 writeMicroseconds 是为了能在标定后叠加 zeroCal 偏移。
+ */
+uint16_t degToUs(int16_t deg)
+{
+  const int16_t d = clampDeg(deg);
+  return (uint16_t)(544UL + (uint32_t)d * 1856UL / 180UL);
+}
+
+/* 360° 连续舵机精细调速：速度 -100~100 映射到停止点两侧。
+ *   任意 is180=false 的轴都可用；Y0=停，Y8=慢正转，Y-8=慢反转。
+ *   Web 界面按"选中哪个 360° 轴就调哪个"来用。
+ */
+void setJointSpeed(uint8_t idx, int16_t speed)
+{
+  if (joints[idx].is180) {
+    Serial.println(F("[提示] 该轴是 180° 位置舵机，不能用 Y 调速。"));
+    return;
+  }
+  speed = constrain(speed, -100, 100);
+  jointSpeeds[idx] = (int8_t)speed;
+  const uint16_t us = (uint16_t)(STOP_US + (int16_t)speed * 5UL);
+  if (!joints[idx].attached) {
+    servos[idx].attach(joints[idx].pin);
+    joints[idx].attached = true;
+  }
+  servos[idx].writeMicroseconds(us);
+  Serial.print(F("[调速] "));
+  Serial.print(joints[idx].name);
+  Serial.print(F(" 速度 "));
+  Serial.print(speed);
+  Serial.print(F(" ("));
+  Serial.print(us);
+  Serial.println(F("us)"));
+}
+
+/* 统一输出接口：180° 关节用微秒（支持零点标定），360° 关节走调速停止 */
+void outputAngle(uint8_t idx, uint8_t deg)
+{
+  const Joint &j = joints[idx];
+  if (j.is180) {
+    servos[idx].writeMicroseconds(degToUs((int16_t)deg + j.zeroCal));
+  } else {
+    setJointSpeed(idx, 0);    // 360° 轴不应走角度输出，视为停止
+  }
+}
+
 int8_t findJointByKey(char c)
 {
   for (uint8_t i = 0; i < JOINT_COUNT; i++) {
@@ -103,6 +213,10 @@ int8_t findJointByKey(char c)
   return -1;
 }
 
+/* 注意：360° 轴无角度，[POSE] 里输出速度（带符号），180° 轴输出角度。
+ *   例：[POSE] B=+8 S=90 E=120->130 G=0
+ *   Web 端据此区分：带 + / - 的是 360° 速度，纯数字/箭头的是 180° 角度。
+ */
 void printPoseLine()
 {
   Serial.print(F("[POSE]"));
@@ -110,14 +224,17 @@ void printPoseLine()
     Serial.print(' ');
     Serial.print(joints[i].key);
     Serial.print('=');
-    if (joints[i].attached) {
-      Serial.print(joints[i].curDeg);
-      if (joints[i].curDeg != joints[i].targetDeg) {
+    const Joint &j = joints[i];
+    if (!j.attached) { Serial.print(F("OFF")); continue; }
+    if (j.is180) {
+      Serial.print(j.curDeg);
+      if (j.curDeg != j.targetDeg) {
         Serial.print(F("->"));
-        Serial.print(joints[i].targetDeg);
+        Serial.print(j.targetDeg);
       }
     } else {
-      Serial.print(F("OFF"));
+      Serial.print(jointSpeeds[i] >= 0 ? F("+") : F(""));
+      Serial.print(jointSpeeds[i]);   // 360° 轴：速度
     }
   }
   Serial.println();
@@ -148,9 +265,20 @@ void printStatus()
       Serial.print(joints[i].curDeg);
       Serial.print(F("°  目标="));
       Serial.print(joints[i].targetDeg);
+      Serial.print(F("°  零点="));
+      Serial.print(joints[i].zeroCal >= 0 ? F("+") : F(""));
+      Serial.print(joints[i].zeroCal);
       Serial.println(F("°"));
     } else {
-      Serial.println(F("泄力(OFF)"));
+      Serial.print(F("泄力(OFF)"));
+      if (joints[i].is180) {
+        Serial.print(F("  零点="));
+        Serial.print(joints[i].zeroCal >= 0 ? F("+") : F(""));
+        Serial.print(joints[i].zeroCal);
+        Serial.println(F("°"));
+      } else {
+        Serial.println(F(""));
+      }
     }
   }
   Serial.println(F("--------------------------------------------------"));
@@ -167,17 +295,22 @@ void printHelp()
   Serial.println(F("   + / -            当前关节 +5° / -5°"));
   Serial.println(F("   ++ / --          当前关节 +15° / -15°"));
   Serial.println(F("   ] / [            当前关节 +1° / -1°"));
+  Serial.println(F("   J<角度>           单向逼近到目标(消除回差,抓取用,仅S/E/G)"));
+  Serial.println(F("   C<实测角度>       零点标定(发S90量到87°就发C87,仅S/E/G)"));
+  Serial.println(F("   C                 打印各轴零点偏移"));
+  Serial.println(F("   Y<速度>           选中360°轴后调速(-100~100): Y0停 Y8慢正 Y-8慢反"));
   Serial.println(F("   D                当前关节泄力(detach)"));
   Serial.println(F("   X                【急停】全部 4 轴立刻泄力"));
   Serial.println(F("   M                全轴回参考中位(B90 S90 E90 G60)"));
-  Serial.println(F("   V<ms>            改缓动速度(0~60 ms/度, 默认15)"));
+  Serial.println(F("   V<ms>            改缓动速度(0~200 ms/度, 默认40, 越大越慢)"));
   Serial.println(F("   P / ?            打印一行角度快照 / 打印本帮助"));
   Serial.println(F("=================================================="));
   printStatus();
 }
 
 /* ---------------------------------------------------------------------------
- *  舵机控制（首次上力直接定初值，已上力则走非阻塞缓动）
+ *  舵机控制
+ *  要点：泄力→上力不再瞬移到目标。先在当前记忆角度上力，再走缓动到目标。
  * -------------------------------------------------------------------------*/
 void moveJointTo(uint8_t idx, int16_t rawDeg)
 {
@@ -186,22 +319,27 @@ void moveJointTo(uint8_t idx, int16_t rawDeg)
   activeJoint = idx;
 
   if (!j.attached) {
-    // 首次使能：先把目标角度写入再 attach，避免 attach 时默认跳到 90° 冲击连杆
-    j.curDeg    = deg;
-    j.targetDeg = deg;
-    servos[idx].write(deg);
+    // 在【记忆角度】上力（不是目标角度），避免瞬间跳过去
+    outputAngle(idx, j.curDeg);          // 先写当前角度，attach 时才不会冲到默认 90°
     servos[idx].attach(j.pin);
     j.attached  = true;
+    j.targetDeg = deg;                   // 目标交给缓动推进
+    if (stepMs == 0) {
+      j.curDeg = deg;                    // V0 立即模式：直接到位
+      outputAngle(idx, j.curDeg);
+    }
     Serial.print(F("[上力] "));
     Serial.print(j.name);
-    Serial.print(F(" -> "));
+    Serial.print(F(" @ "));
+    Serial.print(j.curDeg);
+    Serial.print(F("° -> 目标 "));
     Serial.print(deg);
     Serial.println(F("°（如听到堵转异响，立刻发 X 泄力！）"));
   } else {
     j.targetDeg = deg;
     if (stepMs == 0) {
       j.curDeg = deg;
-      servos[idx].write(deg);
+      outputAngle(idx, j.curDeg);
     }
     Serial.print(F("[移动] "));
     Serial.print(j.name);
@@ -210,6 +348,81 @@ void moveJointTo(uint8_t idx, int16_t rawDeg)
     Serial.print(F("° -> "));
     Serial.print(j.targetDeg);
     Serial.println(F("°"));
+  }
+}
+
+/* 单向逼近：先走到目标下方 APPROACH_DEG 度，再从下方一路升到目标。
+ * 这样最后一段永远是同一方向（增大角度），齿轮始终同侧啮合，消除回差。
+ * 只在 180° 关节上生效；360° 的 B 轴没有角度概念，直接拒绝。
+ */
+void precisionApproach(uint8_t idx, int16_t rawDeg)
+{
+  if (!joints[idx].is180) {
+    Serial.println(F("[提示] 该轴是 360° 连续舵机，无角度定位，不能用 J 命令。"));
+    return;
+  }
+  const uint8_t deg = clampDeg(rawDeg);
+  const uint8_t under = (deg > APPROACH_DEG) ? (deg - APPROACH_DEG) : 0;
+
+  if (!joints[idx].attached) {
+    // 先让关节在记忆角度上力
+    moveJointTo(idx, joints[idx].curDeg);
+  }
+
+  Serial.print(F("[逼近] "));
+  Serial.print(joints[idx].name);
+  Serial.print(F(": 先降到 "));
+  Serial.print(under);
+  Serial.print(F("° 再从下方升到 "));
+  Serial.print(deg);
+  Serial.println(F("°"));
+
+  // 两段走法用 targetDeg 串联：先设第一段目标，到位后再由回调切到最终目标
+  approachFinalDeg[idx] = deg;
+  approachActive[idx]   = true;
+  moveJointTo(idx, under);
+}
+
+/* 零点标定：把当前"以为的角度"和实测角度的差，累加进 zeroCal。
+ * 例：发 S90，量到实际 87°，再发 C87 → zeroCal += 90-87 = +3
+ * 之后输出 S90 时会发 93° 对应的脉宽，实际就到 90°。
+ */
+void calibrateZero(int16_t measuredDeg)
+{
+  const uint8_t idx = activeJoint;
+  if (!joints[idx].is180) {
+    Serial.println(F("[提示] 360° 轴无角度标定，C 命令只对 S/E/G 有效。"));
+    return;
+  }
+  const uint8_t meas = clampDeg(measuredDeg);
+  int16_t delta = (int16_t)joints[idx].targetDeg - (int16_t)meas;
+  joints[idx].zeroCal = (int8_t)constrain((int16_t)joints[idx].zeroCal + delta, -45, 45);
+
+  Serial.print(F("[标定] "));
+  Serial.print(joints[idx].name);
+  Serial.print(F(" 命令="));
+  Serial.print(joints[idx].targetDeg);
+  Serial.print(F("° 实测="));
+  Serial.print(meas);
+  Serial.print(F("° 零点偏移="));
+  Serial.print(joints[idx].zeroCal);
+  Serial.println(F("°（掉电丢失，记下来发我固化）"));
+}
+
+void printCalibration()
+{
+  Serial.println(F("---- 零点偏移（实际角度 = 命令角度 + 偏移）----"));
+  for (uint8_t i = 0; i < JOINT_COUNT; i++) {
+    Serial.print(F("  ["));
+    Serial.print(joints[i].key);
+    Serial.print(F("] "));
+    if (joints[i].is180) {
+      Serial.print(joints[i].zeroCal >= 0 ? F("+") : F(""));
+      Serial.print(joints[i].zeroCal);
+      Serial.println(F("°"));
+    } else {
+      Serial.println(F("360°轴，不适用"));
+    }
   }
 }
 
@@ -263,14 +476,22 @@ void serviceServos()
 
   for (uint8_t i = 0; i < JOINT_COUNT; i++) {
     Joint &j = joints[i];
+    if (!j.is180) { continue; }   // 360° 底座走 Y 调速，不参与角度缓动
     if (!j.attached || j.curDeg == j.targetDeg) { continue; }
 
     if (j.curDeg < j.targetDeg) { j.curDeg++; }
     else                        { j.curDeg--; }
 
-    servos[i].write(j.curDeg);
+    outputAngle(i, j.curDeg);
     anyMoved = true;
-    if (j.curDeg == j.targetDeg) { anyArrived = true; }
+    if (j.curDeg == j.targetDeg) {
+      anyArrived = true;
+      // 单向逼近第一段到位：切到最终目标（从下方往上走）
+      if (approachActive[i]) {
+        approachActive[i] = false;
+        moveJointTo(i, approachFinalDeg[i]);
+      }
+    }
   }
 
   if (anyMoved && anyArrived) {
@@ -294,6 +515,18 @@ bool parseUint(const char *s, int16_t &outVal)
   }
   outVal = val;
   return hasDigit;
+}
+
+/* 带符号整数解析（供 Y 调速用，支持 -8 / +20 / 8） */
+bool parseInt(const char *s, int16_t &outVal)
+{
+  if (*s == '\0') { return false; }
+  int16_t sign = 1;
+  if (*s == '-') { sign = -1; s++; }
+  else if (*s == '+') { s++; }
+  if (!parseUint(s, outVal)) { return false; }
+  outVal = (int16_t)(outVal * sign);
+  return true;
 }
 
 void handleCmd()
@@ -329,25 +562,42 @@ void handleCmd()
   char k = p[0];
   if (k >= 'a' && k <= 'z') { k = (char)(k - 32); }
 
-  // 急停 / 泄力 / 状态 / 中位 / 速度
+  // 急停 / 泄力 / 状态 / 中位 / 速度 / 标定
   if (k == 'X') { detachAll(); return; }
   if (k == 'D') { detachJoint(activeJoint); return; }
   if (k == 'P') { printPoseLine(); return; }
+  if (k == 'C') {
+    if (p[1] == '\0') { printCalibration(); return; }
+    if (parseUint(p + 1, num)) { calibrateZero(num); return; }
+    Serial.println(F("[错误] 用法：C  或  C<实测角度>"));
+    return;
+  }
+  if (k == 'J') {
+    if (parseUint(p + 1, num)) { precisionApproach(activeJoint, num); return; }
+    Serial.println(F("[错误] 用法：J<目标角度>（先选中 S/E/G）"));
+    return;
+  }
+  if (k == 'Y') {
+    if (parseInt(p + 1, num)) { setJointSpeed(activeJoint, num); return; }
+    Serial.println(F("[错误] 用法：先选中360°轴(B/G)再发 Y<速度>，-100~100，Y0停"));
+    return;
+  }
   if (k == 'M') {
-    Serial.println(F("[中位] 全部 4 轴移至参考中位 (B90 S90 E90 G60)..."));
+    Serial.println(F("[中位] 180°轴回参考中位，360°轴停止..."));
     for (uint8_t i = 0; i < JOINT_COUNT; i++) {
-      moveJointTo(i, joints[i].safeMid);
+      if (joints[i].is180) { moveJointTo(i, joints[i].safeMid); }
+      else                 { setJointSpeed(i, 0); }
     }
     return;
   }
   if (k == 'V') {
-    if (parseUint(p + 1, num) && num >= 0 && num <= 60) {
+    if (parseUint(p + 1, num) && num >= 0 && num <= 200) {
       stepMs = (uint16_t)num;
       Serial.print(F("[速度] 缓动间隔设为 "));
       Serial.print(stepMs);
       Serial.println(F("ms/度"));
     } else {
-      Serial.println(F("[错误] 速度范围 V0 ~ V60（例：V15）"));
+      Serial.println(F("[错误] 速度范围 V0 ~ V200（例：V40）"));
     }
     return;
   }

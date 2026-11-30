@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>机械臂控制台</title>
+<style>
+  :root{
+    --bg:#f1f5f9; --card:#ffffff; --line:#dbe3ec; --text:#1e293b;
+    --dim:#64748b; --acc:#0d9488; --acc-bg:#ecfdf5; --blue:#2563eb;
+    --red:#dc2626; --red-bg:#fef2f2; --amber:#d97706; --amber-bg:#fffbeb;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:14px/1.55 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+  }
+  header{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:11px 18px; border-bottom:1px solid var(--line);
+    background:var(--card); position:sticky; top:0; z-index:10;
+  }
+  h1{font-size:15px; margin:0; font-weight:600}
+  h1 span{color:var(--dim); font-weight:400; font-size:12px; margin-left:8px}
+  .grow{flex:1}
+  button{
+    font:inherit; cursor:pointer; border:1px solid var(--line);
+    background:var(--card); color:var(--text); border-radius:8px; padding:7px 13px;
+  }
+  button:hover{background:#f8fafc}
+  button:disabled{opacity:.45; cursor:not-allowed}
+  button.primary{background:var(--acc); border-color:var(--acc); color:#fff}
+  button.primary:hover{background:#0f766e}
+  button.danger{background:var(--red-bg); border-color:#fecaca; color:var(--red)}
+  button.danger:hover{background:#fee2e2}
+  .pill{
+    display:flex; align-items:center; gap:7px; padding:6px 12px; border-radius:20px;
+    font-size:12px; border:1px solid var(--line); background:#f8fafc; color:var(--dim);
+  }
+  .pill .dot{width:8px;height:8px;border-radius:50%;background:#94a3b8}
+  .pill.on{color:var(--acc); border-color:#99f6e4; background:var(--acc-bg)}
+  .pill.on .dot{background:var(--acc)}
+  .pill.bad{color:var(--red); border-color:#fecaca; background:var(--red-bg)}
+  .pill.bad .dot{background:var(--red)}
+
+  main{max-width:1180px; margin:0 auto; padding:16px 18px 32px; display:grid; gap:14px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px}
+  .card h2{
+    font-size:12px; margin:0 0 12px; font-weight:600; color:var(--dim);
+    letter-spacing:.6px;
+  }
+  .two{display:grid; grid-template-columns:1.35fr 1fr; gap:14px}
+  @media(max-width:900px){ .two{grid-template-columns:1fr} }
+  .cards{display:grid; grid-template-columns:repeat(4,1fr); gap:12px}
+  @media(max-width:1050px){ .cards{grid-template-columns:repeat(2,1fr)} }
+  @media(max-width:600px){ .cards{grid-template-columns:1fr} }
+
+  svg#arm{width:100%; height:auto; display:block}
+  .pose-strip{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:8px}
+  .pose-strip div{
+    background:#f8fafc; border:1px solid var(--line); border-radius:8px;
+    padding:7px 9px; text-align:center;
+  }
+  .pose-strip b{font-size:16px; font-variant-numeric:tabular-nums}
+  .pose-strip small{display:block; color:var(--dim); font-size:11px}
+
+  .jcard{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:13px}
+  .jcard .top{display:flex; align-items:center; gap:8px; margin-bottom:10px}
+  .jcard .key{
+    width:26px;height:26px;border-radius:7px;display:grid;place-items:center;
+    background:var(--acc-bg); color:var(--acc); font-weight:600; font-size:13px;
+  }
+  .jcard .nm{font-size:13px; font-weight:600}
+  .jcard .pin{font-size:11px; color:var(--dim)}
+  .badge{
+    margin-left:auto; font-size:11px; padding:2px 7px; border-radius:10px;
+    background:#f1f5f9; color:var(--dim);
+  }
+  .badge.on{background:var(--acc-bg); color:var(--acc)}
+  .badge.spin{background:var(--amber-bg); color:var(--amber)}
+  input[type=range]{width:100%; accent-color:var(--acc); margin:6px 0}
+  .num{font-variant-numeric:tabular-nums; font-weight:600; color:var(--acc)}
+  .hint{font-size:11.5px; color:var(--dim); line-height:1.6}
+  .btnrow{display:flex; gap:6px; margin-top:8px; flex-wrap:wrap}
+  .btnrow button{flex:1; padding:6px 8px; font-size:12px; white-space:nowrap}
+  .calrow{display:flex; gap:6px; align-items:center; margin-top:9px}
+  .calrow input{
+    width:60px; padding:5px 7px; border:1px solid var(--line); border-radius:7px;
+    font:inherit; font-size:12px; text-align:center; background:#f8fafc;
+  }
+  .calrow button{padding:5px 9px; font-size:12px}
+  .offset{font-size:11px; color:var(--dim); margin-left:auto}
+
+  .ctl-row{display:flex; align-items:center; gap:10px; margin-bottom:11px; flex-wrap:wrap}
+  .ctl-row label{font-size:12px; color:var(--dim)}
+  .ctl-row input[type=range]{flex:1; min-width:120px}
+  label.chk{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text)}
+  #log{
+    height:330px; overflow-y:auto; background:#f8fafc; border:1px solid var(--line);
+    border-radius:9px; padding:9px 11px; margin:0;
+    font:12px/1.6 "Cascadia Mono",Consolas,monospace; white-space:pre-wrap; word-break:break-all;
+  }
+  #log .t{color:#94a3b8; margin-right:6px}
+  .rx{color:#475569}.tx{color:var(--blue)}.cal{color:var(--acc)}
+  .err{color:var(--red)}.warn{color:var(--amber)}
+  #warn{
+    display:none; margin:0 18px; padding:11px 14px; border-radius:10px;
+    background:var(--red-bg); border:1px solid #fecaca; color:#b91c1c; font-size:13px;
+  }
+  details{margin-top:10px; font-size:12px; color:var(--dim)}
+  summary{cursor:pointer}
+  details code{background:#f1f5f9; padding:1px 5px; border-radius:4px}
+  .spin{animation:spin 1.2s linear infinite; transform-origin:90px 268px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>机械臂控制台<span>ArmTest · 9600 · Web Serial</span></h1>
+  <div class="grow"></div>
+  <div class="pill" id="pill"><span class="dot"></span><span id="pillText">未连接</span></div>
+  <button class="primary" id="connect">连接串口</button>
+  <button id="disconnect" disabled>断开</button>
+</header>
+
+<div id="warn"></div>
+
+<main>
+  <div class="two">
+    <div class="card">
+      <h2>姿态示意（结构简图，非精确运动学）</h2>
+      <svg id="arm" viewBox="0 0 680 340" xmlns="http://www.w3.org/2000/svg">
+        <line x1="40" y1="322" x2="640" y2="322" stroke="#cbd5e1" stroke-width="2"/>
+        <rect x="310" y="196" width="60" height="126" rx="6" fill="#e2e8f0" stroke="#94a3b8"/>
+        <circle cx="340" cy="190" r="9" fill="#0d9488"/>
+        <line id="upper" x1="340" y1="190" x2="425" y2="190" stroke="#0d9488" stroke-width="11" stroke-linecap="round"/>
+        <circle id="elbow" cx="425" cy="190" r="8" fill="#2563eb"/>
+        <line id="fore" x1="425" y1="190" x2="495" y2="190" stroke="#2563eb" stroke-width="9" stroke-linecap="round"/>
+        <line id="grip1" x1="495" y1="190" x2="500" y2="182" stroke="#d97706" stroke-width="5" stroke-linecap="round"/>
+        <line id="grip2" x1="495" y1="190" x2="500" y2="198" stroke="#d97706" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="90" cy="268" r="34" fill="#f8fafc" stroke="#cbd5e1"/>
+        <g id="bDial"><line x1="90" y1="268" x2="90" y2="240" stroke="#94a3b8" stroke-width="3" stroke-linecap="round"/></g>
+        <text x="90" y="320" text-anchor="middle" font-size="12" fill="#64748b">底座 B</text>
+        <text x="340" y="165" text-anchor="middle" font-size="11" fill="#64748b">肩 S</text>
+        <text x="560" y="120" font-size="11" fill="#64748b">肘 E / 夹爪 G</text>
+      </svg>
+      <div class="pose-strip">
+        <div><small>B 底座</small><b id="vB">OFF</b></div>
+        <div><small>S 大臂</small><b id="vS">OFF</b></div>
+        <div><small>E 前臂</small><b id="vE">OFF</b></div>
+        <div><small>G 夹爪</small><b id="vG">OFF</b></div>
+      </div>
+      <div class="hint" style="margin-top:8px">底座 B 是 360° 连续舵机，没有角度位置，图中只显示转向。S/E 角度越大越向上抬起（示意）。</div>
+    </div>
+
+    <div class="card">
+      <h2>全局控制</h2>
+      <div class="ctl-row">
+        <label>缓动 V</label>
+        <input type="range" id="vSpeed" min="0" max="200" value="40">
+        <span class="num" id="vSpeedVal">40</span>
+        <span class="hint">ms/度</span>
+      </div>
+      <div class="btnrow" style="margin-top:0">
+        <button id="btnHome">全部回中 M</button>
+        <button id="btnPose">回读姿态 P</button>
+        <button id="btnCal">零点表 C</button>
+      </div>
+      <div class="btnrow">
+        <button class="danger" id="btnStop" style="flex:2">急停 · 全部泄力 X</button>
+      </div>
+      <label class="chk" style="margin-top:12px">
+        <input type="checkbox" id="precision"> 精密定位：滑块用单向逼近 J（消除齿轮回差，抓取用）
+      </label>
+      <div class="hint" style="margin-top:10px">
+        勾选后拖动 S/E/G 滑块会走两段逼近：先降到目标下方 4°，再从下方缓慢升到目标，落点不受接近方向影响。
+      </div>
+      <details>
+        <summary>命令速查</summary>
+        <div style="margin-top:8px">
+          <code>S120</code> 转到大臂 120°　<code>J90</code> 单向逼近到 90°<br>
+          <code>C87</code> 标定零点（命令90实测87时发）<br>
+          <code>Y8</code> 底座慢正转　<code>Y-8</code> 慢反转　<code>Y0</code> 停<br>
+          <code>X</code> 急停　<code>M</code> 回中　<code>V80</code> 更慢
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <div class="cards" id="cards"></div>
+
+  <div class="card">
+    <h2>串口日志</h2>
+    <pre id="log"></pre>
+  </div>
+</main>
+
+<script>
+/* ============================================================================
+ *  ★★★ 关节类型配置（换舵机时改这里，要和固件 ArmTest.ino 的 GRIPPER_MODE 一致）★★★
+ *    GRIPPER_MODE = 1 → 夹爪 G 是 360° 连续舵机（当前硬件，按住转/松开停）
+ *    GRIPPER_MODE = 0 → 夹爪 G 换回 180° 位置舵机（角度滑块/J逼近/C标定）
+ * ==========================================================================*/
+const GRIPPER_MODE = 1;
+
+/* ================= 状态 ================= */
+const JOINTS = [
+  { k:'B', name:'底座',  pin:'D2 / J1', type:'360' },
+  { k:'S', name:'大臂',  pin:'D7 / J2', type:'180' },
+  { k:'E', name:'前臂',  pin:'D12 / J3', type:'180' },
+  { k:'G', name:'夹爪',  pin:'D3 / J9', type:GRIPPER_MODE ? '360' : '180' },
+];
+const st = {
+  B:{ attached:false, cur:0,   target:0,   speed:0,  cal:null },
+  S:{ attached:false, cur:90,  target:90,  cal:0 },
+  E:{ attached:false, cur:90,  target:90,  cal:0 },
+  G:{ attached:false, cur:60,  target:60,  speed:0,  cal:0 },
+};
+let port=null, writer=null, connected=false, reading=false;
+let calListing=false;
+
+/* ================= 日志 ================= */
+const logEl=document.getElementById('log');
+function log(text, cls='rx'){
+  const div=document.createElement('div');
+  div.innerHTML='<span class="t">'+new Date().toTimeString().slice(0,8)+'</span><span></span>';
+  div.lastChild.textContent=text;
+  div.lastChild.className=cls;
+  logEl.appendChild(div);
+  while(logEl.childElementCount>400) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop=logEl.scrollHeight;
+}
+
+/* ================= 串口 ================= */
+function setPill(state,text){
+  const p=document.getElementById('pill');
+  p.className='pill'+(state?' '+state:'');
+  document.getElementById('pillText').textContent=text;
+}
+function showWarn(html){
+  const w=document.getElementById('warn');
+  w.style.display='block';
+  w.innerHTML=html;
+}
+async function connect(){
+  if(!('serial' in navigator)){
+    showWarn('<b>浏览器不支持 Web Serial</b>，请用 Edge 或 Chrome 打开本页面（地址必须是 127.0.0.1）。');
+    return;
+  }
+  try{
+    port=await navigator.serial.requestPort();
+    await port.open({baudRate:9600, flowControl:'none'});
+    writer=port.writable.getWriter();
+    connected=true;
+    setPill('on','已连接 · 9600');
+    document.getElementById('warn').style.display='none';
+    document.getElementById('connect').disabled=true;
+    document.getElementById('disconnect').disabled=false;
+    log('串口已打开','cal');
+    readLoop();
+    setTimeout(()=>send('?',true),300);
+  }catch(e){
+    const msg=e.message||String(e);
+    let tip='原因：'+msg;
+    if(e.name==='NotFoundError') tip='没有选中串口，请在弹框里选 Arduino 的 COM 口。';
+    else if(e.name==='SecurityError') tip='安全策略拦截：地址须为 127.0.0.1 / localhost，且用 Edge/Chrome。';
+    else if(/denied|busy|占用|拒绝/i.test(msg)) tip='串口被占用：先关掉机械臂命令行控制台、Arduino 串口监视器等。';
+    showWarn('<b>连接失败</b><br>'+tip);
+    setPill('bad','连接失败');
+    log('连接失败：'+msg,'err');
+  }
+}
+async function disconnect(){
+  if(connected){
+    connected=false;
+    try{ await port.close(); }catch(_){}
+    port=null; writer=null;
+    setPill('','已断开');
+    log('串口已关闭','err');
+  }
+  document.getElementById('connect').disabled=false;
+  document.getElementById('disconnect').disabled=true;
+}
+async function readLoop(){
+  if(reading) return;
+  reading=true;
+  const dec=new TextDecoder();
+  let buf='';
+  while(connected && port && port.readable){
+    const reader=port.readable.getReader();
+    try{
+      while(true){
+        const {value,done}=await reader.read();
+        if(done) break;
+        buf+=dec.decode(value,{stream:true});
+        let i;
+        while((i=buf.indexOf('\n'))>=0){
+          const line=buf.slice(0,i).replace(/\r$/,'');
+          buf=buf.slice(i+1);
+          if(line.trim()) onLine(line);
+        }
+      }
+    }catch(_){}
+    finally{ try{reader.releaseLock();}catch(_){} }
+  }
+  reading=false;
+  if(connected){ connected=false; setPill('bad','链路断开'); log('串口已断开','err'); }
+}
+async function send(cmd,silent){
+  if(!connected||!writer){ log('未连接，发不出去','err'); return; }
+  try{
+    await writer.write(new TextEncoder().encode(cmd+'\n'));
+    if(!silent) log('> '+cmd,'tx');
+  }catch(e){ log('发送失败：'+(e.message||e),'err'); }
+}
+async function selectJoint(k){ await send(k,true); }
+
+/* ================= 串口输出解析 ================= */
+function jointType(k){ return JOINTS.find(j=>j.k===k).type; }
+function onLine(line){
+  /* 姿态行只更新界面，不进日志（避免刷屏）
+   * 180° 轴：90 或 107->120（角度）
+   * 360° 轴：+8 / -8 / 0（带符号速度）；OFF=泄力
+   */
+  const pm=line.match(/^\[POSE\] B=(\S+) S=(\S+) E=(\S+) G=(\S+)/);
+  if(pm){
+    ['B','S','E','G'].forEach((k,i)=>{
+      const raw=pm[i+1], s=st[k];
+      if(raw==='OFF'){ s.attached=false; return; }
+      s.attached=true;
+      if(jointType(k)==='360'){
+        s.speed=parseInt(raw,10)||0;          // +8 / -8 / 0
+      }else{
+        const m=raw.match(/^(\d+)(?:->(\d+))?$/);
+        if(m){ s.cur=+m[1]; s.target=m[2]!==undefined?+m[2]:+m[1]; }
+      }
+    });
+    renderAll();
+    return;
+  }
+  if(line.indexOf('[调速]')===0){
+    const m=line.match(/\[([BSEG])\].*速度 (-?\d+)/);
+    if(m){ st[m[1]].speed=+m[2]; st[m[1]].attached=true; renderAll(); }
+  }
+  if(line.indexOf('[标定]')===0){
+    const m=line.match(/\[([BSEG])\].*零点偏移=(-?\d+)/);
+    if(m){ st[m[1]].cal=+m[2]; renderAll(); }
+  }
+  if(line.indexOf('---- 零点偏移')===0){ calListing=true; }
+  else if(calListing){
+    const m=line.match(/^\s*\[([BSEG])\]\s*([+-]?\d+)°/);
+    if(m){ st[m[1]].cal=+m[2]; renderAll(); }
+    else if(line.indexOf('----')===0){ calListing=false; }
+  }
+  if(line.indexOf('[急停]')===0){
+    ['B','S','E','G'].forEach(k=>{
+      st[k].attached=false;
+      if(jointType(k)==='360') st[k].speed=0;
+    });
+    renderAll();
+  }
+  const cls = /错误|失败|提示/.test(line)?'warn' : /标定|逼近|上力|移动|调速/.test(line)?'cal':'rx';
+  log(line,cls);
+}
+
+/* ================= 界面渲染 ================= */
+function renderCards(){
+  const wrap=document.getElementById('cards');
+  wrap.innerHTML='';
+  JOINTS.forEach(j=>{
+    const s=st[j.k];
+    const card=document.createElement('div');
+    card.className='jcard';
+    if(j.type==='360'){
+      card.innerHTML=
+        '<div class="top"><div class="key">'+j.k+'</div><div><div class="nm">'+j.name+'</div>'+
+        '<div class="pin">'+j.pin+' · 360° 连续旋转</div></div>'+
+        '<span class="badge '+(s.speed!==0?'spin':(s.attached?'on':''))+'" id="badge-'+j.k+'">'+
+        (s.speed!==0?'转动中':(s.attached?'上力':'泄力'))+'</span></div>'+
+        '<div class="hint">无角度定位，只有转速。越接近 0 越慢，适合精细对位。</div>'+
+        '<input type="range" id="speed-'+j.k+'" min="-100" max="100" value="'+s.speed+'">'+
+        '<div style="text-align:center"><span class="num" id="num-'+j.k+'">'+s.speed+'</span>'+
+        '<span class="hint"> · <span id="us-'+j.k+'">'+usOf(s.speed)+'</span>us</span></div>'+
+        '<div class="btnrow">'+
+        '<button id="bBack-'+j.k+'">按住 ← 反转</button>'+
+        '<button id="bStop-'+j.k+'">停止</button>'+
+        '<button id="bFwd-'+j.k+'">正转 → 按住</button></div>'+
+        '<div class="hint" style="margin-top:8px">按住按钮转动、松开即停。速度取滑块绝对值（为 0 时用 12）。</div>';
+    }else{
+      card.innerHTML=
+        '<div class="top"><div class="key">'+j.k+'</div><div><div class="nm">'+j.name+'</div>'+
+        '<div class="pin">'+j.pin+' · 180°</div></div>'+
+        '<span class="badge '+(s.attached?'on':'')+'" id="badge-'+j.k+'">'+
+        (s.attached?'上力':'泄力')+'</span></div>'+
+        '<input type="range" id="ang-'+j.k+'" min="0" max="180" value="'+s.target+'">'+
+        '<div style="text-align:center"><span class="num" id="num-'+j.k+'">'+s.target+'</span>'+
+        '<span class="hint">° 目标</span></div>'+
+        '<div class="btnrow">'+
+        '<button id="att-'+j.k+'">上力</button>'+
+        '<button id="det-'+j.k+'">泄力</button></div>'+
+        '<div class="calrow"><input type="number" id="meas-'+j.k+'" placeholder="实测" min="0" max="180">'+
+        '<button id="cal-'+j.k+'">标定</button>'+
+        '<span class="offset" id="off-'+j.k+'">零点 '+(s.cal>=0?'+':'')+s.cal+'°</span></div>';
+    }
+    wrap.appendChild(card);
+
+    if(j.type==='360'){
+      const k=j.k;
+      const slider=card.querySelector('#speed-'+k);
+      slider.addEventListener('input',()=>{
+        const v=+slider.value;
+        card.querySelector('#num-'+k).textContent=v;
+        card.querySelector('#us-'+k).textContent=usOf(v);
+      });
+      slider.addEventListener('change',()=>setSpeed(k,+slider.value));
+      card.querySelector('#bStop-'+k).onclick=()=>{ slider.value=0; setSpeed(k,0); };
+      bindHold(card.querySelector('#bFwd-'+k),  ()=>setSpeed(k, Math.abs(+slider.value)||12), k);
+      bindHold(card.querySelector('#bBack-'+k), ()=>setSpeed(k,-(Math.abs(+slider.value)||12)), k);
+    }else{
+      const slider=card.querySelector('#ang-'+j.k);
+      let lastSend=0;
+      slider.addEventListener('input',()=>{
+        card.querySelector('#num-'+j.k).textContent=slider.value;
+        const now=Date.now();
+        if(now-lastSend>90){ lastSend=now; sendAngle(j.k,+slider.value); }
+      });
+      slider.addEventListener('change',()=>{ lastSend=Date.now(); sendAngle(j.k,+slider.value); });
+      card.querySelector('#att-'+j.k).onclick=()=>send(j.k+st[j.k].cur);
+      card.querySelector('#det-'+j.k).onclick=async()=>{ await selectJoint(j.k); send('D'); };
+      card.querySelector('#cal-'+j.k).onclick=async()=>{
+        const el=card.querySelector('#meas-'+j.k);
+        const meas=+el.value;
+        if(!Number.isFinite(meas)||el.value===''){ log('先填实测角度','warn'); return; }
+        await selectJoint(j.k);
+        await send('C'+meas,true);
+        log('> C'+meas+'（选中 '+j.k+'）','tx');
+      };
+    }
+  });
+}
+function usOf(v){
+  const s=Math.max(-100,Math.min(100,v));
+  return 1500+s*5;
+}
+/* 选中 360° 轴再发调速命令（固件 Y 作用于当前选中轴） */
+async function setSpeed(k,v){
+  await selectJoint(k);
+  await send('Y'+v,true);
+  st[k].speed=v;
+  log('> '+k+' Y'+v,'tx');
+  renderAll();
+}
+function bindHold(btn,onDown,k){
+  const stop=()=>setSpeed(k,0);
+  btn.addEventListener('pointerdown',e=>{ e.preventDefault(); onDown(); });
+  btn.addEventListener('pointerup',stop);
+  btn.addEventListener('pointerleave',stop);
+  btn.addEventListener('pointercancel',stop);
+}
+async function sendAngle(k,deg){
+  if(document.getElementById('precision').checked){
+    await selectJoint(k);
+    await send('J'+deg,true);
+    log('> '+k+' + J'+deg+'（单向逼近）','tx');
+  }else{
+    await send(k+deg);
+  }
+}
+function renderAll(){
+  ['B','S','E','G'].forEach(k=>{
+    const s=st[k], v=document.getElementById('v'+k), is360=jointType(k)==='360';
+    if(is360) v.textContent = s.speed!==0 ? (s.speed>0?'↻ ':'↺ ')+Math.abs(s.speed) : (s.attached?'停':'OFF');
+    else v.textContent = s.attached ? s.cur+(s.cur!==s.target?'→'+s.target:'') : 'OFF';
+
+    const badge=document.getElementById('badge-'+k);
+    if(badge){
+      if(is360){
+        badge.className='badge '+(s.speed!==0?'spin':(s.attached?'on':''));
+        badge.textContent=s.speed!==0?'转动中':(s.attached?'上力':'泄力');
+      }else{
+        badge.className='badge '+(s.attached?'on':'');
+        badge.textContent=s.attached?'上力':'泄力';
+      }
+    }
+    const ang=document.getElementById('ang-'+k);
+    if(ang && document.activeElement!==ang) ang.value=s.target;
+    const num=document.getElementById('num-'+k);
+    if(num && !is360) num.textContent=s.target;
+    const spdNum=document.getElementById('num-'+k);
+    if(spdNum && is360){
+      spdNum.textContent=s.speed;
+      const us=document.getElementById('us-'+k);
+      if(us) us.textContent=usOf(s.speed);
+      const slider=document.getElementById('speed-'+k);
+      if(slider && document.activeElement!==slider) slider.value=s.speed;
+    }
+    const off=document.getElementById('off-'+k);
+    if(off) off.textContent='零点 '+(s.cal>=0?'+':'')+s.cal+'°';
+  });
+  drawArm();
+}
+function drawArm(){
+  const rad=d=>d*Math.PI/180;
+  /* G 在 360° 模式下无角度概念，夹爪画成固定半开；180° 时才按角度开合 */
+  const S=st.S.attached?st.S.cur:90, E=st.E.attached?st.E.cur:90;
+  const G=jointType('G')==='180' ? (st.G.attached?st.G.cur:60) : 60;
+  const sx=340, sy=190, L1=80, L2=68;
+  const tS=S-90;
+  const ex=sx+L1*Math.cos(rad(tS)), ey=sy-L1*Math.sin(rad(tS));
+  const tE=tS+(E-90);
+  const wx=ex+L2*Math.cos(rad(tE)), wy=ey-L2*Math.sin(rad(tE));
+  const up=document.getElementById('upper');
+  up.setAttribute('x2',ex); up.setAttribute('y2',ey);
+  const el=document.getElementById('elbow');
+  el.setAttribute('cx',ex); el.setAttribute('cy',ey);
+  const fo=document.getElementById('fore');
+  fo.setAttribute('x1',ex); fo.setAttribute('y1',ey);
+  fo.setAttribute('x2',wx); fo.setAttribute('y2',wy);
+  const perp=rad(tE+90), spread=2+G/180*13;
+  [['grip1',1],['grip2',-1]].forEach(([id,sgn])=>{
+    const g=document.getElementById(id);
+    g.setAttribute('x1',wx); g.setAttribute('y1',wy);
+    g.setAttribute('x2',wx+spread*Math.cos(perp));
+    g.setAttribute('y2',wy+sgn*spread*Math.sin(perp));
+  });
+  const dial=document.getElementById('bDial');
+  dial.classList.remove('spin');
+  if(st.B.speed>0) dial.style.animationDuration=Math.max(0.35,12/Math.abs(st.B.speed))+'s', dial.classList.add('spin');
+  else if(st.B.speed<0) dial.style.animationDirection='reverse', dial.classList.add('spin');
+  else dial.style.animationDirection='normal';
+}
+
+/* ================= 事件绑定 ================= */
+document.getElementById('connect').onclick=connect;
+document.getElementById('disconnect').onclick=disconnect;
+document.getElementById('btnStop').onclick=()=>send('X');
+document.getElementById('btnHome').onclick=()=>send('M');
+document.getElementById('btnPose').onclick=()=>send('P');
+document.getElementById('btnCal').onclick=()=>send('C');
+const vs=document.getElementById('vSpeed');
+vs.addEventListener('input',()=>document.getElementById('vSpeedVal').textContent=vs.value);
+vs.addEventListener('change',()=>send('V'+vs.value));
+
+renderCards();
+renderAll();
+setInterval(()=>{ if(connected) send('P',true); },1200);
+</script>
+</body>
+</html>
