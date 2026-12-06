@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEU_car 机械臂测试台 (2×180° + 2×360°)</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --sub:#11161d; --line:#242c38;
+    --text:#e6edf3; --dim:#8b949e; --acc:#35e0a1; --blue:#4fa8e8;
+    --cyan:#38bdf8; --red:#ff5e6c; --amber:#f5b942; --purple:#b388ff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:13.5px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    padding:10px 18px; border-bottom:1px solid var(--line);
+    position:sticky; top:0; background:rgba(13,17,23,.95);
+    backdrop-filter:blur(8px); z-index:20;
+  }
+  h1{font-size:15px; margin:0; font-weight:600; letter-spacing:.3px}
+  h1 span{color:var(--dim); font-weight:400; font-size:12px; margin-left:8px}
+  .grow{flex:1}
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    height:32px; padding:0 12px; border-radius:8px; font-size:12.5px;
+    border:1px solid var(--line); background:#1c2430; color:var(--text);
+    cursor:pointer; user-select:none; transition:.1s; touch-action:none;
+  }
+  .btn:hover{background:#253040}
+  .btn:active{transform:translateY(1px)}
+  .btn.acc{background:#12352a; border-color:#1f5c47; color:var(--acc)}
+  .btn.acc:hover{background:#174738}
+  .btn.blue{background:#12293d; border-color:#234c70; color:var(--blue)}
+  .btn.blue:hover{background:#173550}
+  .btn.estop{
+    height:34px; padding:0 16px; font-weight:700; font-size:13px;
+    background:#3d1319; border:1px solid #a82b3a; color:#ffd6da;
+  }
+  .btn.estop:hover{background:#5c1a23; border-color:var(--red)}
+  .btn.estop:active{background:var(--red); color:#fff}
+  .btn.sm{height:26px; padding:0 8px; font-size:11.5px; border-radius:6px}
+
+  .pill{
+    display:inline-flex; align-items:center; gap:7px; height:32px;
+    padding:0 12px; border-radius:20px; font-size:12px;
+    border:1px solid var(--line); background:var(--sub); color:var(--dim);
+    cursor:pointer; user-select:none;
+  }
+  .pill .dot{width:8px; height:8px; border-radius:50%; background:#4b5563}
+  .pill.on{color:var(--acc); border-color:#1f5c47; background:#0f231c}
+  .pill.on .dot{background:var(--acc); box-shadow:0 0 8px var(--acc)}
+  .pill.bad{color:var(--red); border-color:#5c1f26; background:#231012}
+  .pill.bad .dot{background:var(--red)}
+
+  main{max-width:1280px; margin:0 auto; padding:14px 18px 26px; display:grid; gap:14px}
+  #warn{
+    display:none; padding:11px 14px; border-radius:10px;
+    background:#2a1013; border:1px solid #5c1f26; color:#ff9aa3;
+    font-size:13px; line-height:1.65;
+  }
+  #warn b{color:#ffd0d4}
+  #warn code{background:#1a0b0d; padding:1px 6px; border-radius:4px; font-family:Consolas,monospace}
+
+  .layout{display:grid; grid-template-columns:1fr 360px; gap:14px; align-items:start}
+  @media(max-width:980px){ .layout{grid-template-columns:1fr} }
+
+  .joints-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:12px}
+  @media(max-width:720px){ .joints-grid{grid-template-columns:1fr} }
+
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px}
+  .card h2{
+    font-size:12px; margin:0 0 10px; font-weight:600; color:var(--dim);
+    letter-spacing:.8px; text-transform:uppercase;
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+  }
+
+  /* 关节卡片 */
+  .jcard{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:13px 14px; display:flex; flex-direction:column; gap:10px;
+    transition:border-color .15s;
+  }
+  .jcard.st-OVER{border-color:rgba(245,185,66,.75); box-shadow:0 0 0 1px rgba(245,185,66,.25) inset}
+  .jcard.st-MOVE{border-color:rgba(79,168,232,.6)}
+  .jcard.st-HOLD{border-color:rgba(53,224,161,.35)}
+  .jcard.st-RUN {border-color:rgba(179,136,255,.75); box-shadow:0 0 0 1px rgba(179,136,255,.25) inset}
+
+  .jhead{display:flex; align-items:center; gap:8px}
+  .jkey{
+    width:26px; height:26px; border-radius:7px; font-weight:700; font-size:13px;
+    display:flex; align-items:center; justify-content:center;
+    background:#1e2733; color:var(--acc); border:1px solid #2b384a;
+  }
+  .jkey.t360{color:var(--purple); border-color:#443466; background:#1f1930}
+  .jtitle{font-weight:600; font-size:13.5px}
+  .jport{font-size:11px; color:var(--dim); margin-left:4px; font-family:Consolas,monospace}
+
+  .badge{
+    margin-left:auto; padding:2px 8px; border-radius:12px; font-size:11px;
+    font-weight:600; letter-spacing:.3px; border:1px solid transparent;
+  }
+  .b-OFF {background:#1a2029; color:#7c8b9b; border-color:#2a3340}
+  .b-MOVE{background:#12283d; color:var(--blue); border-color:#234f78}
+  .b-OVER{background:#3a290b; color:var(--amber); border-color:#805a14}
+  .b-SETL{background:#102f38; color:var(--cyan); border-color:#1e5d70}
+  .b-HOLD{background:#0f2b22; color:var(--acc); border-color:#1f5c47}
+  .b-RUN {background:#261a3f; color:var(--purple); border-color:#5a3d94}
+  .b-BRAK{background:#2d2010; color:var(--amber); border-color:#694919}
+
+  .angle-bar{display:flex; align-items:baseline; gap:10px}
+  .angle-big{
+    font-size:24px; font-weight:700; font-variant-numeric:tabular-nums;
+    line-height:1.1; color:var(--text);
+  }
+  .angle-sub{font-size:12px; color:var(--dim); font-variant-numeric:tabular-nums}
+  .angle-go{margin-left:auto; display:flex; align-items:center; gap:4px}
+  .angle-go input{
+    width:58px; height:26px; background:var(--sub); color:var(--text);
+    border:1px solid var(--line); border-radius:6px; text-align:center;
+    font-variant-numeric:tabular-nums; font-size:12.5px;
+  }
+
+  .slider-wrap{position:relative; padding:3px 0}
+  input[type=range]{
+    width:100%; -webkit-appearance:none; height:5px; border-radius:3px;
+    background:#2a3444; outline:none; margin:0;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:15px; height:15px; border-radius:50%;
+    background:var(--acc); cursor:pointer; border:2px solid #0d1117;
+  }
+  input[type=range].p360::-webkit-slider-thumb{background:var(--purple)}
+  .slider-scale{
+    display:flex; justify-content:space-between; font-size:10.5px;
+    color:#5d6a7a; margin-top:3px; font-variant-numeric:tabular-nums;
+  }
+
+  /* 360° 按住点动条 */
+  .jog-row{display:grid; grid-template-columns:1fr 68px 1fr; gap:7px}
+  .jog-btn{
+    height:42px; border-radius:9px; border:1px solid #352b54;
+    background:#1e1930; color:#e5d8ff; font-size:13px; font-weight:600;
+    cursor:pointer; user-select:none; touch-action:none; transition:.08s;
+  }
+  .jog-btn:hover{background:#292045; border-color:#5b4694}
+  .jog-btn.active,.jog-btn:active{background:var(--purple); color:#120824; border-color:var(--purple)}
+  .jog-stop{
+    height:42px; border-radius:9px; border:1px solid #5c1f26;
+    background:#2a1418; color:var(--red); font-weight:700; font-size:12.5px;
+    cursor:pointer;
+  }
+  .jog-stop:hover{background:#3d1a20}
+
+  .nudges{display:grid; grid-template-columns:repeat(6,1fr); gap:5px}
+  .nudges button{
+    height:28px; border-radius:6px; border:1px solid var(--line);
+    background:#1a222d; color:var(--text); font-size:11px; cursor:pointer;
+    font-variant-numeric:tabular-nums; padding:0;
+  }
+  .nudges button:hover{background:#243040; border-color:#344356}
+  .nudges button:active{background:var(--acc); color:#04120c; border-color:var(--acc)}
+  .nudges.n360 button:active{background:var(--purple); color:#120824; border-color:var(--purple)}
+
+  .lim-row{
+    display:flex; align-items:center; gap:5px; flex-wrap:wrap;
+    padding-top:6px; border-top:1px dashed #232c38; font-size:11.5px; color:var(--dim);
+  }
+  .lim-row input[type=number]{
+    width:52px; height:24px; background:var(--sub); color:var(--text);
+    border:1px solid var(--line); border-radius:5px; text-align:center; font-size:11.5px;
+  }
+
+  .jfoot{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+  .chk{
+    display:inline-flex; align-items:center; gap:5px; font-size:12px;
+    color:var(--dim); cursor:pointer; user-select:none; margin-right:auto;
+  }
+  .chk input{accent-color:var(--acc); cursor:pointer}
+
+  /* 右侧面板 */
+  .side{display:flex; flex-direction:column; gap:12px}
+  .presets{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:12px}
+  .presets button{
+    height:34px; border-radius:8px; border:1px solid var(--line);
+    background:#1a222d; color:var(--text); font-size:11.5px; cursor:pointer;
+    padding:0 6px; line-height:1.2;
+  }
+  .presets button:hover{background:#233040; border-color:#36465a}
+  .presets button.rec{background:#12352a; border-color:#1f5c47; color:var(--acc)}
+
+  .prow{
+    display:grid; grid-template-columns:96px 1fr 56px; align-items:center;
+    gap:8px; margin-bottom:9px;
+  }
+  .prow:last-child{margin-bottom:0}
+  .prow label{font-size:12px; color:var(--dim)}
+  .prow input[type=number]{
+    width:56px; height:26px; background:var(--sub); color:var(--text);
+    border:1px solid var(--line); border-radius:6px; text-align:center;
+    font-size:12px; font-variant-numeric:tabular-nums;
+  }
+
+  .slot-list{display:flex; flex-direction:column; gap:6px; margin-top:8px}
+  .slot{
+    display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:6px;
+    padding:6px 8px; border-radius:8px; background:var(--sub); border:1px solid var(--line);
+  }
+  .slot-name{font-size:12px; color:var(--text); font-weight:600}
+  .slot-val{font-size:11px; color:var(--dim); font-family:Consolas,monospace}
+
+  .hint{font-size:11.5px; color:#6b7888; line-height:1.55; margin-top:8px}
+
+  /* 日志区 */
+  .log-tools{display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap}
+  .cmd-form{display:flex; gap:6px; flex:1; min-width:220px}
+  .cmd-form input{
+    flex:1; height:30px; background:var(--sub); color:var(--text);
+    border:1px solid var(--line); border-radius:7px; padding:0 10px;
+    font:12.5px Consolas,monospace;
+  }
+  #log{
+    height:185px; overflow-y:auto; background:#090d12; border:1px solid var(--line);
+    border-radius:9px; padding:9px 11px; margin:0;
+    font:12px/1.6 "Cascadia Mono",Consolas,monospace;
+    white-space:pre-wrap; word-break:break-all;
+  }
+  #log .t{color:#495666; margin-right:6px}
+  .rx{color:#9aa7b8}
+  .tx{color:var(--blue)}
+  .arm{color:var(--acc)}
+  .ovr{color:var(--amber)}
+  .p360{color:var(--purple)}
+  .err{color:var(--red)}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>机械臂混合测试台<span>B/G 360°限时点动 · S/E 180°抗静摩擦过冲 · ZYV6</span></h1>
+  <div class="grow"></div>
+  <button class="btn estop" id="estopBtn" title="快捷键：Space 或 Esc">🛑 急停全轴泄力 (X)</button>
+  <button class="btn" id="syncBtn" title="读回板子当前状态与参数">↻ 同步</button>
+  <div class="pill" id="pill"><i class="dot"></i><span id="pillText">点击连接串口</span></div>
+</header>
+
+<main>
+  <div id="warn"></div>
+
+  <div class="layout">
+    <!-- 左：4 轴卡片（2×360° + 2×180°） -->
+    <div class="joints-grid" id="jointsGrid"></div>
+
+    <!-- 右：180°抗静摩擦策略 + (S,E)姿态预设 -->
+    <div class="side">
+      <div class="card">
+        <h2>180° 主臂抗静摩擦策略<span>作用于 S / E</span></h2>
+        <div class="presets">
+          <button class="rec" id="presetRec" title="STEP=5, MS=45, OVR=5, HOLD=120, DLY=450">推荐抗卡顿</button>
+          <button id="presetStrong" title="STEP=8, MS=50, OVR=8, HOLD=160, DLY=400">强力破静摩</button>
+          <button id="presetLegacy" title="STEP=1, MS=15, OVR=0, HOLD=100, DLY=450">1°慢爬对照</button>
+        </div>
+        <div id="cfgRows"></div>
+        <div class="hint">
+          <b>S / E（180°）</b>：大步长保力矩 + 末端过冲 <b>OVR</b> 拖过静摩擦死区再回拉。<br>
+          <b>B / G（360°）</b>：无位置反馈，采用<b>按住点动 / 限时短脉冲</b> + 车端看门狗自动停转并 <code>detach</code>，防止拧爆夹爪。
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>主臂姿态 (S, E) & 标定报告</h2>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn acc" id="midBtn" style="flex:1">S/E 回中位 (M)</button>
+          <button class="btn blue" id="copyCalBtn" style="flex:1">复制标定报告</button>
+        </div>
+        <div class="slot-list" id="slotList"></div>
+        <div class="hint">
+          姿态槽仅保存/回放 <b>S / E（180°位置轴）</b>，不会误触 360° 底座与夹爪。
+          实测完限位与 360° 零点后点<b>「复制标定报告」</b>。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 下：串口日志与手工命令行 -->
+  <div class="card">
+    <h2>串口监视器</h2>
+    <div class="log-tools">
+      <form class="cmd-form" id="cmdForm">
+        <input type="text" id="cmdInput" placeholder="原始命令（例：S90 / SE 90,85 / RUN B 1 150 / C360 G 1500 100 / ?）">
+        <button class="btn" type="submit">发送</button>
+      </form>
+      <label class="chk" style="margin-right:0"><input type="checkbox" id="hideTelemetry"> 折叠 [ARM] 刷屏</label>
+      <button class="btn sm" id="clearLogBtn">清空</button>
+      <button class="btn sm" id="disconnectBtn">断开串口</button>
+    </div>
+    <pre id="log"></pre>
+  </div>
+</main>
+
+<script>
+/* ================= 数据模型 ================= */
+const JOINTS_360 = [
+  { key:'B', name:'Base 底座旋转', port:'J1 / D2', negLabel:'◀ 按住反转', posLabel:'按住正转 ▶',
+    curUs:1500, dir:0, state:'OFF', auto:true, stopUs:1500, speedUs:120 },
+  { key:'G', name:'Gripper 夹爪',  port:'J9 / D3', negLabel:'◀ 按住方向-', posLabel:'按住方向+ ▶',
+    curUs:1500, dir:0, state:'OFF', auto:true, stopUs:1500, speedUs:100 },
+];
+
+const JOINTS_180 = [
+  { key:'S', name:'Shoulder 右大臂', port:'J2 / D7',  cur:90, target:90, state:'OFF', auto:false, min:0, max:180 },
+  { key:'E', name:'Elbow 左前臂',    port:'J3 / D12', cur:90, target:90, state:'OFF', auto:false, min:0, max:180 },
+];
+
+const STATE_LABELS = {
+  OFF:  '泄力 OFF',
+  MOVE: '大步移动 MOVE',
+  OVER: '过冲加力 OVER',
+  SETL: '回拉稳态 SETL',
+  HOLD: '保持 HOLD',
+  RUN:  '转动中 RUN',
+  BRAK: '刹车 BRAK',
+};
+
+const CFG_META = [
+  { k:'STEP', cmd:'CSTEP',  label:'大步长 (°)',     min:0,   max:30,   step:1,  val:5 },
+  { k:'MS',   cmd:'CMS',    label:'步进间隔 (ms)',  min:0,   max:300,  step:5,  val:45 },
+  { k:'OVR',  cmd:'COVR',   label:'末端过冲 (°)',   min:0,   max:15,   step:1,  val:5 },
+  { k:'HOLD', cmd:'CHOLD',  label:'过冲保持 (ms)',  min:20,  max:600,  step:10, val:120 },
+  { k:'DLY',  cmd:'CDELAY', label:'泄力延时 (ms)',  min:100, max:3000, step:50, val:450 },
+];
+
+const SLOT_NAMES = ['姿态1 · 竖直待命', '姿态2 · 水平前伸', '姿态3 · 低位抓取', '姿态4 · 收起停放'];
+const STORAGE_KEY = 'heu_arm_tester_se_slots_v2';
+
+/* ================= 日志 ================= */
+const logEl = document.getElementById('log');
+function log(text, cls='rx'){
+  const t = new Date().toTimeString().slice(0,8);
+  const div = document.createElement('div');
+  const spT = document.createElement('span');
+  spT.className = 't';
+  spT.textContent = t;
+  const spM = document.createElement('span');
+  spM.className = cls;
+  spM.textContent = text;
+  div.appendChild(spT);
+  div.appendChild(spM);
+  logEl.appendChild(div);
+  while (logEl.childElementCount > 450) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function showWarn(html){
+  const w = document.getElementById('warn');
+  w.style.display = 'block';
+  w.innerHTML = html;
+}
+function hideWarn(){ document.getElementById('warn').style.display = 'none'; }
+
+/* ================= Web Serial ================= */
+let port = null, writer = null, reader = null, connected = false;
+const enc = new TextEncoder();
+
+function setPill(state, text){
+  const p = document.getElementById('pill');
+  p.className = 'pill' + (state ? ' ' + state : '');
+  document.getElementById('pillText').textContent = text;
+}
+
+async function send(line, silentTx=false){
+  const s = String(line).trim();
+  if (!s) return;
+  if (!connected || !writer){
+    if (!silentTx) log('未连接串口，命令未发送：' + s, 'err');
+    return;
+  }
+  try{
+    await writer.write(enc.encode(s + '\n'));
+    if (!silentTx) log('→ ' + s, 'tx');
+  }catch(e){
+    log('发送失败：' + (e.message || e), 'err');
+    await disconnect();
+  }
+}
+
+async function connect(){
+  if (!('serial' in navigator)){
+    showWarn('<b>当前浏览器不支持 Web Serial</b>：请用 <b>Edge 或 Chrome</b> 打开 <code>' + location.href + '</code>。');
+    log('浏览器不支持 Web Serial', 'err');
+    return;
+  }
+  try{
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 9600, flowControl: 'none' });
+    writer = port.writable.getWriter();
+    connected = true;
+    hideWarn();
+    setPill('on', '已连接 · 9600');
+    log('串口已打开，等待 UNO 复位并同步参数…', 'arm');
+    readLoop();
+    setTimeout(() => { if (connected) send('Q'); }, 500);
+    setTimeout(() => { if (connected) send('Q'); }, 1800);
+  }catch(e){
+    const name = e.name || '';
+    const msg  = e.message || String(e);
+    if (name === 'NotFoundError'){ log('已取消选择串口', 'rx'); return; }
+    let tip = '打开串口失败：<code>' + msg + '</code>';
+    if (name === 'InvalidStateError' || /open|busy|denied|access/i.test(msg)){
+      tip = '<b>串口被其他程序占用</b>（请关闭 Arduino IDE 串口监视器后再连接）。';
+    }
+    showWarn(tip);
+    setPill('bad', '连接失败');
+    log('连接失败：' + msg, 'err');
+  }
+}
+
+async function disconnect(){
+  stopAllJogTimers();
+  connected = false;
+  try{ if (reader){ await reader.cancel(); reader.releaseLock(); } }catch(_){}
+  try{ if (writer){ writer.releaseLock(); } }catch(_){}
+  try{ if (port){ await port.close(); } }catch(_){}
+  reader = null; writer = null; port = null;
+  setPill('', '点击连接串口');
+  log('串口已断开', 'rx');
+}
+
+async function readLoop(){
+  const dec = new TextDecoder('utf-8');
+  let buf = '';
+  try{
+    reader = port.readable.getReader();
+    while (connected){
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf('\n')) >= 0){
+        const line = buf.slice(0, idx).replace(/\r/g, '');
+        buf = buf.slice(idx + 1);
+        if (line.length > 0) onLine(line);
+      }
+    }
+  }catch(e){
+    if (connected){
+      log('串口读取中断：' + (e.message || e), 'err');
+      await disconnect();
+    }
+  }
+}
+
+/* ================= 解析车端回显 ================= */
+function onLine(line){
+  const hide = document.getElementById('hideTelemetry').checked;
+  if (line.startsWith('[CFG]')){
+    parseCfgLine(line);
+    log(line, 'arm');
+    return;
+  }
+  if (line.startsWith('[ARM180]')){
+    const hasOver = line.includes('/OVER/');
+    parseArm180(line);
+    if (!hide) log(line, hasOver ? 'ovr' : 'arm');
+    return;
+  }
+  if (line.startsWith('[ARM360]')){
+    parseArm360(line);
+    if (!hide) log(line, 'p360');
+    return;
+  }
+  if (line.startsWith('[错误]') || line.startsWith('[急停]') || line.startsWith('[拦截]')){
+    log(line, 'err');
+    return;
+  }
+  log(line, 'rx');
+}
+
+function parseCfgLine(line){
+  for (const m of CFG_META){
+    const hit = line.match(new RegExp('\\b' + m.k + '=(\\d+)'));
+    if (hit){
+      m.val = parseInt(hit[1], 10);
+      const rEl = document.getElementById('cfg-r-' + m.k);
+      const nEl = document.getElementById('cfg-n-' + m.k);
+      if (rEl && document.activeElement !== rEl) rEl.value = m.val;
+      if (nEl && document.activeElement !== nEl) nEl.value = m.val;
+    }
+  }
+}
+
+function parseArm180(line){
+  // [ARM180] S=90/90/OFF/0/0-180 E=90/90/OFF/0/0-180
+  const re = /([SE])=(\d+)\/(\d+)\/([A-Z]+)\/([01])\/(\d+)-(\d+)/g;
+  let m;
+  while ((m = re.exec(line)) !== null){
+    const j = JOINTS_180.find(x => x.key === m[1]);
+    if (!j) continue;
+    j.cur    = parseInt(m[2], 10);
+    j.target = parseInt(m[3], 10);
+    j.state  = m[4];
+    j.auto   = (m[5] === '1');
+    j.min    = parseInt(m[6], 10);
+    j.max    = parseInt(m[7], 10);
+    render180Card(j);
+  }
+}
+
+function parseArm360(line){
+  // [ARM360] B=1500/0/OFF/1/1500/120 G=1500/0/OFF/1/1500/100
+  const re = /([BG])=(\d+)\/(-?\d+)\/([A-Z]+)\/([01])\/(\d+)\/(\d+)/g;
+  let m;
+  while ((m = re.exec(line)) !== null){
+    const j = JOINTS_360.find(x => x.key === m[1]);
+    if (!j) continue;
+    j.curUs   = parseInt(m[2], 10);
+    j.dir     = parseInt(m[3], 10);
+    j.state   = m[4];
+    j.auto    = (m[5] === '1');
+    j.stopUs  = parseInt(m[6], 10);
+    j.speedUs = parseInt(m[7], 10);
+    render360Card(j);
+  }
+}
+
+/* ================= 360° 按住点动定时器 ================= */
+const jogTimers = {}; // key -> intervalId
+
+function startJog(key, dir, btnEl){
+  stopJog(key, false);
+  if (btnEl) btnEl.classList.add('active');
+  // 立刻发一帧 350ms，之后每 140ms 续一帧；断连或松手最多 350ms 自动刹停
+  send(`RUN ${key} ${dir} 350`);
+  jogTimers[key] = setInterval(() => {
+    if (!connected){ stopJog(key, false); return; }
+    send(`RUN ${key} ${dir} 350`, true);
+  }, 140);
+}
+
+function stopJog(key, sendStop=true){
+  if (jogTimers[key]){
+    clearInterval(jogTimers[key]);
+    delete jogTimers[key];
+  }
+  document.querySelectorAll(`[data-jog-key="${key}"]`).forEach(b => b.classList.remove('active'));
+  if (sendStop && connected){
+    send('H' + key);
+  }
+}
+
+function stopAllJogTimers(){
+  Object.keys(jogTimers).forEach(k => stopJog(k, false));
+}
+
+/* ================= 构建卡片 ================= */
+function buildAllCards(){
+  const grid = document.getElementById('jointsGrid');
+  grid.innerHTML = '';
+
+  // 先放两张 180° 主臂，再放两张 360° 底座/夹爪（或按 B, S, E, G 顺序）
+  grid.appendChild(create360Card(JOINTS_360[0])); // B
+  grid.appendChild(create180Card(JOINTS_180[0])); // S
+  grid.appendChild(create180Card(JOINTS_180[1])); // E
+  grid.appendChild(create360Card(JOINTS_360[1])); // G
+}
+
+function create360Card(j){
+  const card = document.createElement('div');
+  card.className = 'jcard st-OFF';
+  card.id = 'jcard-' + j.key;
+  card.innerHTML = `
+    <div class="jhead">
+      <div class="jkey t360">${j.key}</div>
+      <div>
+        <span class="jtitle">${j.name}</span>
+        <span class="jport">${j.port} · 360°</span>
+      </div>
+      <span class="badge b-OFF" id="jbadge-${j.key}">泄力 OFF</span>
+    </div>
+
+    <div class="angle-bar">
+      <div class="angle-big" id="jcur-${j.key}">${j.curUs}µs</div>
+      <div class="angle-sub" id="jtgt-${j.key}">中位 ${j.stopUs}µs · 偏移 ±${j.speedUs}µs</div>
+    </div>
+
+    <div class="jog-row">
+      <button class="jog-btn" data-jog-key="${j.key}" data-dir="-1">${j.negLabel}</button>
+      <button class="jog-stop" id="jstop-${j.key}">■ 停</button>
+      <button class="jog-btn" data-jog-key="${j.key}" data-dir="1">${j.posLabel}</button>
+    </div>
+
+    <div class="nudges n360">
+      <button data-dir="-1" data-ms="300">-300ms</button>
+      <button data-dir="-1" data-ms="120">-120ms</button>
+      <button data-dir="-1" data-ms="50">-50ms</button>
+      <button data-dir="1"  data-ms="50">+50ms</button>
+      <button data-dir="1"  data-ms="120">+120ms</button>
+      <button data-dir="1"  data-ms="300">+300ms</button>
+    </div>
+
+    <div class="slider-wrap">
+      <input type="range" class="p360" id="jspd-r-${j.key}" min="20" max="400" step="10" value="${j.speedUs}">
+      <div class="slider-scale">
+        <span>速度偏移 20µs(极慢)</span>
+        <span id="jspd-v-${j.key}">当前 ±${j.speedUs}µs</span>
+        <span>400µs(快)</span>
+      </div>
+    </div>
+
+    <div class="lim-row">
+      <span>停转零点</span>
+      <button class="btn sm" id="jstopm-${j.key}">-5</button>
+      <input type="number" id="jstopus-${j.key}" min="1350" max="1650" step="5" value="${j.stopUs}">
+      <button class="btn sm" id="jstopp-${j.key}">+5</button>
+      <button class="btn sm" id="jstop1500-${j.key}">1500</button>
+    </div>
+
+    <div class="jfoot">
+      <label class="chk">
+        <input type="checkbox" id="jauto-${j.key}" ${j.auto ? 'checked' : ''}>
+        停转后自动泄力
+      </label>
+      <button class="btn sm" id="jdet-${j.key}">泄力</button>
+    </div>
+  `;
+
+  // 按住转、松手停
+  card.querySelectorAll('.jog-btn').forEach(btn => {
+    const dir = parseInt(btn.dataset.dir, 10);
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      btn.setPointerCapture(e.pointerId);
+      startJog(j.key, dir, btn);
+    });
+    const endFn = () => { if (jogTimers[j.key]) stopJog(j.key, true); };
+    btn.addEventListener('pointerup', endFn);
+    btn.addEventListener('pointercancel', endFn);
+    btn.addEventListener('lostpointercapture', endFn);
+  });
+
+  card.querySelector('#jstop-' + j.key).addEventListener('click', () => stopJog(j.key, true));
+
+  // 定时脉冲按钮
+  card.querySelectorAll('.nudges button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      send(`RUN ${j.key} ${btn.dataset.dir} ${btn.dataset.ms}`);
+    });
+  });
+
+  // 速度偏移 & 停转中位
+  const spdR = card.querySelector('#jspd-r-' + j.key);
+  const spdV = card.querySelector('#jspd-v-' + j.key);
+  const stopIn = card.querySelector('#jstopus-' + j.key);
+
+  const push360 = () => {
+    const sUs = clamp(parseInt(stopIn.value, 10) || 1500, 1350, 1650);
+    const vUs = clamp(parseInt(spdR.value, 10) || 100, 20, 500);
+    stopIn.value = sUs;
+    spdR.value = vUs;
+    spdV.textContent = `当前 ±${vUs}µs`;
+    send(`C360 ${j.key} ${sUs} ${vUs}`);
+  };
+  spdR.addEventListener('input', () => { spdV.textContent = `当前 ±${spdR.value}µs`; });
+  spdR.addEventListener('change', push360);
+  stopIn.addEventListener('change', push360);
+  card.querySelector('#jstopm-' + j.key).addEventListener('click', () => {
+    stopIn.value = clamp((parseInt(stopIn.value, 10) || 1500) - 5, 1350, 1650);
+    push360();
+  });
+  card.querySelector('#jstopp-' + j.key).addEventListener('click', () => {
+    stopIn.value = clamp((parseInt(stopIn.value, 10) || 1500) + 5, 1350, 1650);
+    push360();
+  });
+  card.querySelector('#jstop1500-' + j.key).addEventListener('click', () => {
+    stopIn.value = 1500;
+    push360();
+  });
+
+  card.querySelector('#jauto-' + j.key).addEventListener('change', e => {
+    send(`CAUTO ${j.key} ${e.target.checked ? 1 : 0}`);
+  });
+  card.querySelector('#jdet-' + j.key).addEventListener('click', () => {
+    stopJog(j.key, false);
+    send('D' + j.key);
+  });
+
+  return card;
+}
+
+function render360Card(j){
+  const card  = document.getElementById('jcard-' + j.key);
+  const badge = document.getElementById('jbadge-' + j.key);
+  const curEl = document.getElementById('jcur-' + j.key);
+  const tgtEl = document.getElementById('jtgt-' + j.key);
+  const spdR  = document.getElementById('jspd-r-' + j.key);
+  const spdV  = document.getElementById('jspd-v-' + j.key);
+  const stopIn= document.getElementById('jstopus-' + j.key);
+  const autoEl= document.getElementById('jauto-' + j.key);
+
+  card.className = 'jcard st-' + j.state;
+  badge.className = 'badge b-' + j.state;
+  badge.textContent = STATE_LABELS[j.state] || j.state;
+
+  const dirTxt = j.dir > 0 ? '正转' : (j.dir < 0 ? '反转' : '停止');
+  curEl.textContent = `${j.curUs}µs`;
+  tgtEl.textContent = `${dirTxt} · 中位 ${j.stopUs}µs · 偏移 ±${j.speedUs}µs`;
+
+  if (document.activeElement !== spdR) spdR.value = j.speedUs;
+  spdV.textContent = `当前 ±${j.speedUs}µs`;
+  if (document.activeElement !== stopIn) stopIn.value = j.stopUs;
+  autoEl.checked = j.auto;
+}
+
+function create180Card(j){
+  const card = document.createElement('div');
+  card.className = 'jcard st-OFF';
+  card.id = 'jcard-' + j.key;
+  card.innerHTML = `
+    <div class="jhead">
+      <div class="jkey">${j.key}</div>
+      <div>
+        <span class="jtitle">${j.name}</span>
+        <span class="jport">${j.port} · 180°</span>
+      </div>
+      <span class="badge b-OFF" id="jbadge-${j.key}">泄力 OFF</span>
+    </div>
+
+    <div class="angle-bar">
+      <div class="angle-big" id="jcur-${j.key}">${j.cur}°</div>
+      <div class="angle-sub" id="jtgt-${j.key}">目标 ${j.target}°</div>
+      <div class="angle-go">
+        <input type="number" id="jin-${j.key}" min="0" max="180" value="${j.target}">
+        <button class="btn sm acc" id="jgo-${j.key}">转到</button>
+      </div>
+    </div>
+
+    <div class="slider-wrap">
+      <input type="range" id="jsld-${j.key}" min="${j.min}" max="${j.max}" value="${j.target}">
+      <div class="slider-scale">
+        <span id="jsmin-${j.key}">${j.min}°</span>
+        <span>滑块松手发送（带过冲）</span>
+        <span id="jsmax-${j.key}">${j.max}°</span>
+      </div>
+    </div>
+
+    <div class="nudges">
+      <button data-d="-15">-15°</button>
+      <button data-d="-5">-5°</button>
+      <button data-d="-1">-1°</button>
+      <button data-d="+1">+1°</button>
+      <button data-d="+5">+5°</button>
+      <button data-d="+15">+15°</button>
+    </div>
+
+    <div class="lim-row">
+      <span>限位</span>
+      <input type="number" id="jmin-${j.key}" min="0" max="180" value="${j.min}">
+      <span>~</span>
+      <input type="number" id="jmax-${j.key}" min="0" max="180" value="${j.max}">
+      <button class="btn sm" id="jsetmin-${j.key}">设下限</button>
+      <button class="btn sm" id="jsetmax-${j.key}">设上限</button>
+    </div>
+
+    <div class="jfoot">
+      <label class="chk">
+        <input type="checkbox" id="jauto-${j.key}" ${j.auto ? 'checked' : ''}>
+        到位自动泄力
+      </label>
+      <button class="btn sm blue" id="jkick-${j.key}">试推 Kick</button>
+      <button class="btn sm" id="jdet-${j.key}">泄力</button>
+    </div>
+  `;
+
+  const sld = card.querySelector('#jsld-' + j.key);
+  const inp = card.querySelector('#jin-' + j.key);
+  sld.addEventListener('input', () => { inp.value = sld.value; });
+  sld.addEventListener('change', () => { send(j.key + sld.value); });
+
+  const goFn = () => {
+    const v = clamp(parseInt(inp.value, 10), j.min, j.max);
+    if (!Number.isNaN(v)){ inp.value = v; sld.value = v; send(j.key + v); }
+  };
+  card.querySelector('#jgo-' + j.key).addEventListener('click', goFn);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); goFn(); } });
+
+  card.querySelectorAll('.nudges button').forEach(btn => {
+    btn.addEventListener('click', () => send('J' + j.key + btn.dataset.d));
+  });
+
+  const minEl = card.querySelector('#jmin-' + j.key);
+  const maxEl = card.querySelector('#jmax-' + j.key);
+  const pushLimits = () => {
+    let lo = clamp(parseInt(minEl.value, 10) || 0, 0, 180);
+    let hi = clamp(parseInt(maxEl.value, 10) || 180, 0, 180);
+    if (lo > hi) [lo, hi] = [hi, lo];
+    minEl.value = lo; maxEl.value = hi;
+    send(`CLIM ${j.key} ${lo} ${hi}`);
+  };
+  minEl.addEventListener('change', pushLimits);
+  maxEl.addEventListener('change', pushLimits);
+  card.querySelector('#jsetmin-' + j.key).addEventListener('click', () => { minEl.value = j.cur; pushLimits(); });
+  card.querySelector('#jsetmax-' + j.key).addEventListener('click', () => { maxEl.value = j.cur; pushLimits(); });
+
+  card.querySelector('#jauto-' + j.key).addEventListener('change', e => {
+    send(`CAUTO ${j.key} ${e.target.checked ? 1 : 0}`);
+  });
+  card.querySelector('#jkick-' + j.key).addEventListener('click', () => send('K' + j.key));
+  card.querySelector('#jdet-' + j.key).addEventListener('click', () => send('D' + j.key));
+
+  return card;
+}
+
+function render180Card(j){
+  const card  = document.getElementById('jcard-' + j.key);
+  const badge = document.getElementById('jbadge-' + j.key);
+  const curEl = document.getElementById('jcur-' + j.key);
+  const tgtEl = document.getElementById('jtgt-' + j.key);
+  const sld   = document.getElementById('jsld-' + j.key);
+  const inp   = document.getElementById('jin-' + j.key);
+  const minEl = document.getElementById('jmin-' + j.key);
+  const maxEl = document.getElementById('jmax-' + j.key);
+  const autoEl= document.getElementById('jauto-' + j.key);
+
+  card.className = 'jcard st-' + j.state;
+  badge.className = 'badge b-' + j.state;
+  badge.textContent = STATE_LABELS[j.state] || j.state;
+
+  curEl.textContent = j.cur + '°';
+  tgtEl.textContent = (j.cur !== j.target) ? `目标 ${j.target}°` : `限位 ${j.min}~${j.max}°`;
+
+  sld.min = j.min; sld.max = j.max;
+  document.getElementById('jsmin-' + j.key).textContent = j.min + '°';
+  document.getElementById('jsmax-' + j.key).textContent = j.max + '°';
+
+  if (document.activeElement !== sld) sld.value = j.target;
+  if (document.activeElement !== inp) inp.value = j.target;
+  if (document.activeElement !== minEl) minEl.value = j.min;
+  if (document.activeElement !== maxEl) maxEl.value = j.max;
+  autoEl.checked = j.auto;
+}
+
+/* ================= 策略面板 & 姿态槽 ================= */
+function buildCfgPanel(){
+  const box = document.getElementById('cfgRows');
+  box.innerHTML = '';
+  for (const m of CFG_META){
+    const row = document.createElement('div');
+    row.className = 'prow';
+    row.innerHTML = `
+      <label>${m.label}</label>
+      <input type="range" id="cfg-r-${m.k}" min="${m.min}" max="${m.max}" step="${m.step}" value="${m.val}">
+      <input type="number" id="cfg-n-${m.k}" min="${m.min}" max="${m.max}" step="${m.step}" value="${m.val}">
+    `;
+    box.appendChild(row);
+
+    const rEl = row.querySelector('#cfg-r-' + m.k);
+    const nEl = row.querySelector('#cfg-n-' + m.k);
+    rEl.addEventListener('input', () => { nEl.value = rEl.value; });
+    rEl.addEventListener('change', () => { m.val = parseInt(rEl.value, 10); send(`${m.cmd} ${m.val}`); });
+    nEl.addEventListener('change', () => {
+      m.val = clamp(parseInt(nEl.value, 10) || 0, m.min, m.max);
+      nEl.value = m.val; rEl.value = m.val;
+      send(`${m.cmd} ${m.val}`);
+    });
+  }
+}
+
+async function applyPreset(step, ms, ovr, hold, dly, label){
+  log('应用 180° 策略预设：' + label, 'arm');
+  for (const c of [`CSTEP ${step}`, `CMS ${ms}`, `COVR ${ovr}`, `CHOLD ${hold}`, `CDELAY ${dly}`]){
+    await send(c);
+    await new Promise(r => setTimeout(r, 40));
+  }
+}
+
+let slots = (() => {
+  try{ const raw = localStorage.getItem(STORAGE_KEY); if (raw) return JSON.parse(raw); }catch(_){}
+  return [null, null, null, null];
+})();
+
+function renderSlots(){
+  const box = document.getElementById('slotList');
+  box.innerHTML = '';
+  SLOT_NAMES.forEach((name, idx) => {
+    const s = slots[idx];
+    const row = document.createElement('div');
+    row.className = 'slot';
+    row.innerHTML = `
+      <div>
+        <div class="slot-name">${name}</div>
+        <div class="slot-val">${s ? `S=${s[0]}°  E=${s[1]}°` : '未保存'}</div>
+      </div>
+      <button class="btn sm" data-act="save">存当前</button>
+      <button class="btn sm acc" data-act="run" ${s ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>执行</button>
+    `;
+    row.querySelector('[data-act="save"]').addEventListener('click', () => {
+      slots[idx] = [JOINTS_180[0].target, JOINTS_180[1].target];
+      try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(slots)); }catch(_){}
+      renderSlots();
+      log(`已保存 ${name}: S=${slots[idx][0]}°, E=${slots[idx][1]}°`, 'arm');
+    });
+    row.querySelector('[data-act="run"]').addEventListener('click', () => {
+      if (!slots[idx]) return;
+      send(`SE ${slots[idx][0]},${slots[idx][1]}`);
+    });
+    box.appendChild(row);
+  });
+}
+
+function copyCalibrationReport(){
+  const cfgStr = CFG_META.map(m => `${m.k}=${m.val}`).join(', ');
+  const l180 = JOINTS_180.map(j =>
+    `- ${j.key} (${j.name}, ${j.port}, 180°): 当前=${j.target}°, 限位=[${j.min}, ${j.max}], 自动泄力=${j.auto ? '开' : '关'}`
+  ).join('\n');
+  const l360 = JOINTS_360.map(j =>
+    `- ${j.key} (${j.name}, ${j.port}, 360°): stopUs=${j.stopUs}, speedUs=${j.speedUs}, 自动泄力=${j.auto ? '开' : '关'}`
+  ).join('\n');
+  const slotLines = SLOT_NAMES.map((name, i) =>
+    slots[i] ? `- ${name}: S=${slots[i][0]}°, E=${slots[i][1]}°` : null
+  ).filter(Boolean).join('\n') || '- (暂无已保存姿态)';
+
+  const report = [
+    '=== HEU_car 机械臂标定快照 (2×180° + 2×360°) ===',
+    '180°策略参数: ' + cfgStr,
+    '180°位置轴:',
+    l180,
+    '360°连续轴:',
+    l360,
+    '已存(S,E)姿态:',
+    slotLines,
+  ].join('\n');
+
+  navigator.clipboard.writeText(report).then(() => {
+    log('标定报告已复制到剪贴板！', 'arm');
+  }).catch(() => {
+    log(report, 'arm');
+    log('无法访问剪贴板，已输出到日志框。', 'ovr');
+  });
+}
+
+function clamp(v, lo, hi){
+  if (Number.isNaN(v)) return lo;
+  return Math.max(lo, Math.min(hi, v));
+}
+
+/* ================= 事件绑定 ================= */
+buildAllCards();
+buildCfgPanel();
+renderSlots();
+
+document.getElementById('pill').addEventListener('click', () => {
+  if (connected) disconnect(); else connect();
+});
+document.getElementById('disconnectBtn').addEventListener('click', disconnect);
+document.getElementById('syncBtn').addEventListener('click', () => send('Q'));
+document.getElementById('estopBtn').addEventListener('click', () => {
+  stopAllJogTimers();
+  send('X');
+});
+document.getElementById('midBtn').addEventListener('click', () => {
+  stopAllJogTimers();
+  send('M');
+});
+document.getElementById('copyCalBtn').addEventListener('click', copyCalibrationReport);
+document.getElementById('clearLogBtn').addEventListener('click', () => { logEl.innerHTML = ''; });
+
+document.getElementById('presetRec').addEventListener('click', () =>
+  applyPreset(5, 45, 5, 120, 450, '推荐抗卡顿'));
+document.getElementById('presetStrong').addEventListener('click', () =>
+  applyPreset(8, 50, 8, 160, 400, '强力破静摩'));
+document.getElementById('presetLegacy').addEventListener('click', () =>
+  applyPreset(1, 15, 0, 100, 450, '1°慢爬对照'));
+
+document.getElementById('cmdForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const inp = document.getElementById('cmdInput');
+  const v = inp.value.trim();
+  if (v){ send(v); inp.value = ''; }
+});
+
+// 窗口失焦时强制停止所有按住点动，防切窗卡键飞车
+window.addEventListener('blur', () => {
+  Object.keys(jogTimers).forEach(k => stopJog(k, true));
+});
+
+// Space / Esc 全局急停
+window.addEventListener('keydown', e => {
+  const tag = (document.activeElement && document.activeElement.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (e.code === 'Space' || e.key === 'Escape'){
+    e.preventDefault();
+    stopAllJogTimers();
+    send('X');
+  }
+});
+
+if (!('serial' in navigator)){
+  showWarn('<b>当前浏览器不支持 Web Serial</b>：请用 <b>Edge 或 Chrome</b> 打开本页面。');
+}
+</script>
+</body>
+</html>
