@@ -7,6 +7,46 @@
 
 ---
 
+## `LineTracker_v5_0`（2026-12-20 · 寻迹+机械臂一体化 + 手动/自动停点模式 + `v4.5` 实测固化 · EEPROM v14）
+- **配套工作台**：`pc-tools/track-tester/v5_0/`
+- **基线说明**：基于 `LineTracker_v4_5`（已修复 `D5/D6` 与 `D8~D11` EN/IN 交叉配对）并完整合入 `firmware/ArmTest/` v2.1 的 `ArmDriver.{h,cpp}`（`B=D2 / S=D7 / E=D12 / G=D3`，Timer1 与底盘/寻迹零冲突，上电默认全轴 `detach` 泄力）。
+- **核心改动**：
+  1. **固化 `v4.5` 实测参数报告全部值为出厂默认值**（`EE_VERSION = 14`）：
+     - 电机偏置：`GL=256, GR=290, TL=0, TR=0, MIN=38`（锁定 `SW=0, IL=1, IR=1`）；
+     - 方案 1 停点预调：`P1=左/0ms, P2=右/200ms, P3=左/0ms, P4=右/250ms, LTO=185, LTI=60`；
+     - 方案 2 单轮抢跑：`LEAD=0, LDMS=60ms, LDPW=165`；
+     - 温和分档与滤波：`SPD=76, S1O/S1I=105/50, S2O/S2I=125/50, DT=20ms, HIT=2, WMOD=1, KICK=140/150ms`；
+     - 停点离点：`TGT=5, WMS=3000ms, PMS=3000ms, MINP=3, CFMS=30ms, LVMS=1400ms, LOST=5000ms`；
+     - 终点调整：`EWMS=2000ms, EAMS=510ms, EAPW=120, EAW=1`。
+  2. **新增停点「手动模式」**（除最后停点外，停点 `1..4` 独立可选）：
+     - 新增 `stopMode[4]` 与 `stopModeDef`（`0=自动定时停 PMS`，`1=手动模式停在 ST_PAUSE_HOLD/HOLD 等待继续`），第 `TGT` 个停点固定走终点调整流程；
+     - 新增 `[MOD]` 同步行及指令 `CSTM <1..4> <0|1>`、`CSTMA <0|1>`、**`CONT` / `RESUME`**（手动停点等待期间或自动停点期间立即发车离点）。
+  3. **完整整合 4 轴混合舵机非阻塞控制**：
+     - 新增 `[ACFG]` / `[ARM180]` / `[ARM360]` 状态同步（受 `availableForWrite()>=54` 门控零阻塞）；
+     - 支持 `AS/AE/SE/JS/JE/KS/KE/ARUN/AH/AM/AD/C360/CSTEP/CMS/COVR/CHOLD/CDELAY/CAUTO/CLIM` 与兼容 `RUN <B|G> <dir> <ms>`；
+     - `X` 与 `S1` 升级为全车急停（底盘刹车 + 机械臂全轴泄力），新增 **`AX`** 仅机械臂泄力（不打断手动停点 `HOLD` 等待状态）。
+
+---
+
+## `LineTracker_v4_5`（2026-12-20 · 基于 `v4.3` 实测标定固化 + 修复 EN/IN 交叉配对 + 终点调姿 · EEPROM v13）
+- **配套工作台**：`pc-tools/track-tester/v4_5/`
+- **基线说明**：严格基于 `LineTracker_v4_3` 改进（**未引入 `v4.4` 的驱动与控制改动**），探头接口锁定 `{ D4, A0(TR), A4(红外), A1(EC) }`、`黑线=LOW`，电机方向锁定 **`SW=0, IL=1, IR=1`**。
+- **核心改动**：
+  1. **修复实车 `D5/D6` 与 `D8~D11` 交叉配对导致单轮全死的硬件历史 bug**：
+     - 经 2026-12-20 架空 3 步实证，实车配对为 **`{D10, D11, EN=D6}`（物理右轮）** 与 **`{D8, D9, EN=D5}`（物理左轮）**；此前 `MotorDriver` 交叉配对导致双轮同时转正常、一旦单轮给 `0`（如 `TESTEND`/`MFL`/`MFR`/`RAWDRV`）则双轮锁死不动。
+     - 修复 `MotorDriver.cpp` 通道定义并保持 `leftCmd -> D6` / `rightCmd -> D5` 槽位不变，使 `v4.3` 已跑通的 5 停点寻迹与 `GL/GR/P1~P4` 标定值在 6 个引脚上的输出电平 **100% 保持一致**；同时修正 `ML/MR/MFL/MFR` 对应真实物理左/右轮。
+  2. **固化 `v4.3` 实测参数报告全部值为出厂默认值**（`EE_VERSION = 13` 自动刷新旧存档）：
+     - 电机偏置：`GL=256, GR=293, TL=0, TR=0, MIN=38`；
+     - 方案 1 停点预调：`P1=左/40ms, P2=右/140ms, P3=左/20ms, P4=右/140ms, LTO=165, LTI=45`；
+     - 方案 2 单轮抢跑：`LEAD=0, LDMS=60ms, LDPW=165`；
+     - 温和分档与滤波：`SPD=74, S1O/S1I=95/40, S2O/S2I=115/40, DT=20ms, HIT=2, WMOD=1, KICK=140/150ms`；
+     - 停点离点：`TGT=5, WMS=3000ms, PMS=3000ms, MINP=3, CFMS=30ms, LVMS=1400ms, LOST=2500ms`。
+  3. **新增「终点调整」状态机（第 `TGT` 个停点触发）**：
+     - 到达第 5 个停点后依次进入 `ST_END_WAIT`（`ENDW`，先刹停等待 `EWMS`，默认 `2000ms`）→ `ST_END_ADJ`（`ENDA`，仅所选物理轮前进，`EAW=1` 物理左轮[默认] / `2` 物理右轮，默认 `EAPW=120`, `EAMS=250ms`，时长上限 `1000ms`）→ `ST_DONE`；将 `EAMS` 或 `EAPW` 设 `0` 即关闭。
+     - 新增 `[END]` 参数同步行及命令 `CEWMS / CEAMS / CEAPW / CEAW / TESTEND`（原地演练单轮调姿）。
+
+---
+
 ## `LineTracker_v4_4`（2026-12-19 · 左右轮平衡专调版 · 独立 MINL/MINR + 裸测 + 多速直跑 · EEPROM v11）
 - **配套工作台**：`pc-tools/track-tester/v4_4/`
 - **设计目标**：专门应对实车“寻迹在前视角下，新右轮阻力远大于新左轮导致左右速度严重失衡”的深度校准需求；调平并 `W` 存盘后可直接无缝跑全程寻迹，无需重烧。

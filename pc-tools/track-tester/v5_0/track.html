@@ -1,0 +1,2111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HEU_car 寻迹+机械臂综合控制台 v5.0</title>
+<style>
+  :root{
+    --bg:#0d1117; --card:#161b22; --sub:#11161d; --line:#242c38;
+    --text:#e6edf3; --dim:#8b949e; --acc:#35e0a1; --blue:#4fa8e8;
+    --cyan:#38bdf8; --red:#ff5e6c; --amber:#f5b942; --purple:#b388ff;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:13.5px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  header{
+    display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+    padding:10px 18px; border-bottom:1px solid var(--line);
+    position:sticky; top:0; background:rgba(13,17,23,.95);
+    backdrop-filter:blur(8px); z-index:20;
+  }
+  h1{font-size:15px; margin:0; font-weight:600; letter-spacing:.3px}
+  h1 span{color:var(--dim); font-weight:400; font-size:12px; margin-left:8px}
+  .grow{flex:1}
+
+  .btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:6px;
+    height:32px; padding:0 12px; border-radius:8px; font-size:12.5px;
+    border:1px solid var(--line); background:#1c2430; color:var(--text);
+    cursor:pointer; user-select:none; transition:.1s; touch-action:none;
+  }
+  .btn:hover{background:#253040}
+  .btn:active{transform:translateY(1px)}
+  .btn:disabled{opacity:.42; cursor:not-allowed; transform:none}
+  .btn.acc{background:#12352a; border-color:#1f5c47; color:var(--acc)}
+  .btn.acc:hover{background:#174738}
+  .btn.blue{background:#12293d; border-color:#234c70; color:var(--blue)}
+  .btn.blue:hover{background:#173550}
+  .btn.amber{background:#36260b; border-color:#785517; color:var(--amber)}
+  .btn.amber:hover{background:#47320e}
+  .btn.rec{background:#3a131a; border-color:#912838; color:#ff9ea8}
+  .btn.rec:hover{background:#521822}
+  .btn.rec.active{background:#c62839; border-color:#ff6b7a; color:#fff; box-shadow:0 0 12px rgba(255,94,108,.45)}
+  .btn.estop{
+    height:34px; padding:0 16px; font-weight:700; font-size:13px;
+    background:#3d1319; border:1px solid #a82b3a; color:#ffd6da;
+  }
+  .btn.estop:hover{background:#5c1a23; border-color:var(--red)}
+  .btn.estop:active{background:var(--red); color:#fff}
+  .btn.sm{height:26px; padding:0 9px; font-size:11.5px; border-radius:6px}
+
+  .pill{
+    display:inline-flex; align-items:center; gap:7px; height:32px;
+    padding:0 12px; border-radius:20px; font-size:12px;
+    border:1px solid var(--line); background:var(--sub); color:var(--dim);
+    cursor:pointer; user-select:none;
+  }
+  .pill .dot{width:8px; height:8px; border-radius:50%; background:#4b5563}
+  .pill.on{color:var(--acc); border-color:#1f5c47; background:#0f231c}
+  .pill.on .dot{background:var(--acc); box-shadow:0 0 8px var(--acc)}
+  .pill.bad{color:var(--red); border-color:#5c1f26; background:#231012}
+  .pill.bad .dot{background:var(--red)}
+
+  .rec-badge{
+    display:inline-flex; align-items:center; gap:6px; padding:3px 10px;
+    border-radius:14px; font-size:12px; font-variant-numeric:tabular-nums;
+    background:var(--sub); border:1px solid var(--line); color:var(--dim);
+  }
+  .rec-badge i{width:8px; height:8px; border-radius:50%; background:#556070}
+  .rec-badge.on{background:#331117; border-color:#8f2634; color:#ffb4bc}
+  .rec-badge.on i{background:var(--red); box-shadow:0 0 8px var(--red); animation:blink 1s infinite}
+  @keyframes blink{ 0%,100%{opacity:1} 50%{opacity:.25} }
+
+  main{max-width:1320px; margin:0 auto; padding:14px 18px 26px; display:grid; gap:14px}
+  #warn{
+    display:none; padding:11px 14px; border-radius:10px;
+    background:#2a1013; border:1px solid #5c1f26; color:#ff9aa3;
+    font-size:13px; line-height:1.65;
+  }
+  #warn b{color:#ffd0d4}
+  #warn code{background:#1a0b0d; padding:1px 6px; border-radius:4px; font-family:Consolas,monospace}
+
+  .layout{display:grid; grid-template-columns:1.12fr 1fr; gap:14px; align-items:start}
+  @media(max-width:980px){ .layout{grid-template-columns:1fr} }
+
+  .col{display:flex; flex-direction:column; gap:14px}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px}
+  .card h2{
+    font-size:12px; margin:0 0 11px; font-weight:600; color:var(--dim);
+    letter-spacing:.8px; text-transform:uppercase;
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+  }
+  .card h2 span{font-weight:400; text-transform:none; letter-spacing:0; font-size:11.5px}
+
+  /* 顶部状态横幅 */
+  .status-bar{
+    display:grid; grid-template-columns:auto 1fr auto; gap:12px; align-items:center;
+    padding:10px 12px; border-radius:10px; background:var(--sub); border:1px solid var(--line);
+    margin-bottom:12px;
+  }
+  .st-badge{
+    padding:5px 12px; border-radius:8px; font-weight:700; font-size:13px;
+    letter-spacing:.5px; border:1px solid transparent; text-align:center; min-width:110px;
+  }
+  .st-IDLE  {background:#1b222c; color:#8b949e; border-color:#2d3745}
+  .st-WAIT  {background:#3a290b; color:var(--amber); border-color:#805a14}
+  .st-TRACK {background:#0f2e24; color:var(--acc); border-color:#1f614a}
+  .st-PAUSE {background:#12293d; color:var(--cyan); border-color:#225a7a}
+  .st-HOLD  {background:#3d2808; color:var(--amber); border-color:#b87d14; box-shadow:0 0 12px rgba(245,185,66,.28)}
+  .st-LEAVE {background:#231b3c; color:var(--purple); border-color:#533b94}
+  .st-ENDW  {background:#3a290b; color:var(--amber); border-color:#805a14}
+  .st-ENDA  {background:#12293d; color:var(--cyan); border-color:#225a7a}
+  .st-DONE  {background:#123828; color:#5cf2ba; border-color:#29855e}
+  .st-MANUAL{background:#2d1a26; color:#ff8cb8; border-color:#783354}
+
+  .stops-wrap{display:flex; align-items:center; gap:7px; flex-wrap:wrap}
+  .stop-dot{
+    width:26px; height:26px; border-radius:50%;
+    border:1.5px solid #334155; background:#141a23; color:var(--dim);
+    display:flex; align-items:center; justify-content:center;
+    font-size:11.5px; font-weight:700; font-variant-numeric:tabular-nums;
+    transition:.15s;
+  }
+  .stop-dot.hit{background:var(--acc); color:#051a11; border-color:var(--acc); box-shadow:0 0 10px rgba(53,224,161,.4)}
+  .stop-dot.now{background:var(--amber); color:#1a1002; border-color:var(--amber); box-shadow:0 0 10px rgba(245,185,66,.5)}
+
+  .rem-box{text-align:right; font-variant-numeric:tabular-nums}
+  .rem-big{font-size:20px; font-weight:700; line-height:1.1; color:var(--amber)}
+  .rem-lbl{font-size:11px; color:var(--dim)}
+
+  /* 探头比例示意图 */
+  .sensor-stage{
+    position:relative; min-height:132px; border-radius:10px;
+    background:linear-gradient(180deg,#0b0f14 0%, #10161e 100%);
+    border:1px solid var(--line); padding:12px 16px; margin-bottom:10px;
+    display:flex; flex-direction:column; justify-content:space-between; gap:8px;
+  }
+  .track-ruler{
+    position:relative; height:52px; border-radius:8px;
+    background:#e9edf2; border:2px solid #2b3442; overflow:hidden;
+  }
+  .track-line-sim{
+    position:absolute; top:0; bottom:0; width:26%;
+    background:#14181f; left:37%; transition:left .08s, width .08s, opacity .1s;
+    opacity:.88;
+  }
+  .track-line-sim.bar{left:0!important; width:100%!important; background:#11161d}
+  .track-line-sim.lost{opacity:.08}
+
+  .probe{
+    position:absolute; top:50%; transform:translate(-50%,-50%);
+    width:30px; height:30px; border-radius:50%;
+    border:2.5px solid #475569; background:#1f2937; color:#94a3b8;
+    display:flex; align-items:center; justify-content:center;
+    font-size:11px; font-weight:700; z-index:2; transition:.06s;
+  }
+  .probe.black{
+    background:var(--acc); border-color:#052e1f; color:#041a11;
+    box-shadow:0 0 14px rgba(53,224,161,.75);
+    transform:translate(-50%,-50%) scale(1.08);
+  }
+  .probe-x1{left:11.25%}
+  .probe-x2{left:45.6%}
+  .probe-x3{left:54.4%}
+  .probe-x4{left:88.75%}
+
+  .probe-cards{display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-bottom:10px}
+  .pcard{
+    background:var(--sub); border:1px solid var(--line); border-radius:8px;
+    padding:7px 8px; text-align:center; transition:.08s;
+  }
+  .pcard.black{border-color:var(--acc); background:#0f261e}
+  .pcard .pk{font-weight:700; font-size:12.5px}
+  .pcard .pp{font-size:10.5px; color:var(--dim); font-family:Consolas,monospace}
+  .pcard .pv{font-size:12px; margin-top:2px; font-weight:600}
+  .pcard.black .pv{color:var(--acc)}
+
+  .meta-row{
+    display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+    font-size:12px; color:var(--dim);
+  }
+  .meta-row code{
+    font-family:Consolas,monospace; background:#151d28;
+    padding:1px 5px; border-radius:4px; color:var(--text);
+  }
+  .meta-row code.flt{color:var(--cyan); border:1px solid #1e4b66}
+
+  .s1-ind{
+    display:inline-flex; align-items:center; gap:6px; padding:3px 10px;
+    border-radius:14px; background:var(--sub); border:1px solid var(--line);
+    font-size:12px; font-weight:600;
+  }
+  .s1-ind.pressed{background:#3d1319; border-color:var(--red); color:#ffd6da}
+  .s1-ind i{width:8px; height:8px; border-radius:50%; background:#556070}
+  .s1-ind.pressed i{background:var(--red); box-shadow:0 0 8px var(--red)}
+
+  /* 左右轮实时 PWM 条 */
+  .pwm-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px}
+  .pwm-box{background:var(--sub); border:1px solid var(--line); border-radius:8px; padding:8px 10px}
+  .pwm-head{display:flex; justify-content:space-between; font-size:12px; margin-bottom:5px}
+  .pwm-head b{font-variant-numeric:tabular-nums; font-size:13px}
+  .pwm-track{position:relative; height:10px; border-radius:5px; background:#1c2430; overflow:hidden}
+  .pwm-mid{position:absolute; left:50%; top:0; bottom:0; width:1px; background:#475569}
+  .pwm-fill{position:absolute; top:0; bottom:0; background:var(--acc); transition:width .06s, left .06s}
+  .pwm-fill.rev{background:var(--amber)}
+
+  /* 控制按钮组 */
+  .action-row{display:grid; grid-template-columns:1.3fr 1fr; gap:8px; margin-bottom:10px}
+  .action-row .btn{height:40px; font-size:13px; font-weight:600}
+
+  .pad-wrap{display:grid; grid-template-columns:1fr 1fr; gap:10px; align-items:start}
+  @media(max-width:600px){ .pad-wrap{grid-template-columns:1fr} }
+  .pad{display:grid; grid-template-columns:repeat(3,1fr); gap:6px}
+  .pad button{
+    height:44px; border-radius:8px; border:1px solid var(--line);
+    background:#1b2430; color:var(--text); font-size:13px; font-weight:600;
+    cursor:pointer; user-select:none; touch-action:none;
+  }
+  .pad button:hover{background:#243040}
+  .pad button.active,.pad button:active{background:var(--acc); color:#04120c; border-color:var(--acc)}
+  .pad button.stop{background:#2d1418; border-color:#69242d; color:var(--red)}
+  .pad button.stop:active{background:var(--red); color:#fff}
+
+  .single-col{display:flex; flex-direction:column; gap:7px}
+  .single-row{display:grid; grid-template-columns:1fr 1fr; gap:6px}
+  .single-row .btn{height:38px; font-size:12px}
+  .run-row{display:flex; gap:6px; align-items:center}
+  .run-row input{
+    width:68px; height:32px; background:var(--sub); color:var(--text);
+    border:1px solid var(--line); border-radius:7px; text-align:center; font-size:12.5px;
+  }
+
+  /* 方案 1 & 方案 2 专属调试区 */
+  .sub-box{
+    background:var(--sub); border:1px solid var(--line); border-radius:9px;
+    padding:10px 11px; margin-bottom:10px;
+  }
+  .sub-box:last-of-type{margin-bottom:0}
+  .sub-title{
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    font-size:12px; font-weight:600; color:var(--cyan); margin-bottom:8px; flex-wrap:wrap;
+  }
+  .sub-title.amber{color:var(--amber)}
+  .sp-table{display:flex; flex-direction:column; gap:6px; margin-bottom:8px}
+  .sp-row{
+    display:grid; grid-template-columns:54px 86px 1fr 68px auto; gap:6px; align-items:center;
+    padding:5px 7px; border-radius:7px; background:#0d1219; border:1px solid #1e2633;
+  }
+  @media(max-width:600px){ .sp-row{grid-template-columns:52px 84px 1fr 60px auto} }
+  .sp-row .sp-name{font-size:12px; font-weight:600; color:var(--text)}
+  .sp-row select,.sp-row input{
+    height:26px; background:#161d27; color:var(--text);
+    border:1px solid var(--line); border-radius:5px; font-size:12px; padding:0 6px;
+  }
+  .sp-row input{text-align:center}
+  .sp-foot{display:flex; gap:7px; align-items:center; flex-wrap:wrap}
+
+  /* 右侧调参行 */
+  .prow{
+    display:grid; grid-template-columns:98px 1fr 56px 26px 26px; align-items:center;
+    gap:6px; margin-bottom:8px;
+  }
+  .prow:last-child{margin-bottom:0}
+  .prow label{font-size:12px; color:var(--dim)}
+  .prow input[type=range]{
+    width:100%; -webkit-appearance:none; height:4px; border-radius:2px;
+    background:#2a3444; outline:none;
+  }
+  .prow input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:14px; height:14px; border-radius:50%;
+    background:var(--acc); cursor:pointer;
+  }
+  .prow input[type=number]{
+    width:56px; height:25px; background:var(--sub); color:var(--text);
+    border:1px solid var(--line); border-radius:5px; text-align:center;
+    font-size:12px; font-variant-numeric:tabular-nums;
+  }
+  .mini{
+    width:26px; height:24px; border-radius:5px; border:1px solid var(--line);
+    background:#1e2733; color:var(--text); font-size:13px; cursor:pointer; padding:0;
+  }
+  .mini:hover{background:#283445}
+
+  .toggles{
+    display:grid; grid-template-columns:1fr 1fr; gap:7px;
+    margin-top:10px; padding-top:10px; border-top:1px dashed var(--line);
+  }
+  .chk{
+    display:inline-flex; align-items:center; gap:6px; font-size:12px;
+    color:var(--text); cursor:pointer; user-select:none;
+  }
+  .chk input{accent-color:var(--acc); cursor:pointer}
+
+  .cfg-grid{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  @media(max-width:560px){ .cfg-grid{grid-template-columns:1fr} }
+  .citem{
+    display:flex; align-items:center; justify-content:space-between; gap:6px;
+    background:var(--sub); border:1px solid var(--line); border-radius:7px; padding:5px 8px;
+  }
+  .citem label{font-size:11.5px; color:var(--dim)}
+  .citem input,.citem select{
+    width:96px; height:24px; background:#0d1117; color:var(--text);
+    border:1px solid var(--line); border-radius:5px; text-align:center; font-size:11.5px;
+  }
+
+  .hint{font-size:11.5px; color:#778596; line-height:1.55; margin-top:8px}
+
+  /* 日志录制条与监视器 */
+  .rec-bar{
+    display:flex; gap:8px; align-items:center; flex-wrap:wrap;
+    padding:9px 11px; border-radius:9px; margin-bottom:9px;
+    background:var(--sub); border:1px solid var(--line);
+  }
+  .log-tools{display:flex; gap:8px; align-items:center; margin-bottom:8px; flex-wrap:wrap}
+  .cmd-form{display:flex; gap:6px; flex:1; min-width:220px}
+  .cmd-form input{
+    flex:1; height:30px; background:var(--sub); color:var(--text);
+    border:1px solid var(--line); border-radius:7px; padding:0 10px;
+    font:12.5px Consolas,monospace;
+  }
+  #log{
+    height:185px; overflow-y:auto; background:#090d12; border:1px solid var(--line);
+    border-radius:9px; padding:9px 11px; margin:0;
+    font:12px/1.6 "Cascadia Mono",Consolas,monospace;
+    white-space:pre-wrap; word-break:break-all;
+  }
+  #log .t{color:#495666; margin-right:6px}
+  .rx{color:#9aa7b8}
+  .tx{color:var(--blue)}
+  .ok{color:var(--acc)}
+  .warn{color:var(--amber)}
+  .err{color:var(--red)}
+  .arm-c{color:var(--acc)}
+  .ovr-c{color:var(--amber)}
+  .p360-c{color:var(--purple)}
+
+  /* 顶部标签与常驻「继续寻迹」条 */
+  .tab-bar{
+    display:flex; align-items:center; gap:9px; flex-wrap:wrap;
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:8px 12px;
+  }
+  .tab-btn{
+    height:32px; padding:0 13px; border-radius:8px; font-size:12.5px; font-weight:600;
+    border:1px solid var(--line); background:var(--sub); color:var(--dim);
+    cursor:pointer; transition:.12s;
+  }
+  .tab-btn:hover{color:var(--text); background:#1c2430}
+  .tab-btn.active{color:#041a11; background:var(--acc); border-color:var(--acc)}
+  .btn.cont-ready{
+    background:#b45309; border-color:#f5b942; color:#fff; font-weight:700;
+    box-shadow:0 0 14px rgba(245,185,66,.55); animation:contPulse 1.15s infinite;
+  }
+  .btn.cont-ready:hover{background:#d97706}
+  @keyframes contPulse{ 0%,100%{box-shadow:0 0 8px rgba(245,185,66,.35)} 50%{box-shadow:0 0 18px rgba(245,185,66,.85)} }
+  .mini-stat{
+    display:inline-flex; align-items:center; gap:7px; padding:4px 10px;
+    border-radius:14px; font-size:12px; background:var(--sub); border:1px solid var(--line);
+    color:var(--dim); font-variant-numeric:tabular-nums;
+  }
+  .mini-stat b{color:var(--text)}
+  .view-hidden{display:none!important}
+
+  /* 机械臂控制台样式（从 arm-tester v2.1 整合） */
+  .arm-layout{display:grid; grid-template-columns:1fr 340px; gap:14px; align-items:start}
+  @media(max-width:980px){ .arm-layout{grid-template-columns:1fr} }
+  .joints-grid{display:grid; grid-template-columns:repeat(2,1fr); gap:12px}
+  @media(max-width:720px){ .joints-grid{grid-template-columns:1fr} }
+  .jcard{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:12px 13px; display:flex; flex-direction:column; gap:9px;
+    transition:border-color .15s;
+  }
+  .jcard.st-OVER{border-color:rgba(245,185,66,.75); box-shadow:0 0 0 1px rgba(245,185,66,.25) inset}
+  .jcard.st-MOVE{border-color:rgba(79,168,232,.6)}
+  .jcard.st-HOLD{border-color:rgba(53,224,161,.35)}
+  .jcard.st-RUN {border-color:rgba(179,136,255,.75); box-shadow:0 0 0 1px rgba(179,136,255,.25) inset}
+  .jhead{display:flex; align-items:center; gap:8px}
+  .jkey{
+    width:26px; height:26px; border-radius:7px; font-weight:700; font-size:13px;
+    display:flex; align-items:center; justify-content:center;
+    background:#1e2733; color:var(--acc); border:1px solid #2b384a;
+  }
+  .jkey.t360{color:var(--purple); border-color:#443466; background:#1f1930}
+  .jtitle{font-weight:600; font-size:13px}
+  .jport{font-size:11px; color:var(--dim); margin-left:4px; font-family:Consolas,monospace}
+  .badge{
+    margin-left:auto; padding:2px 8px; border-radius:12px; font-size:11px;
+    font-weight:600; letter-spacing:.3px; border:1px solid transparent;
+  }
+  .b-OFF {background:#1a2029; color:#7c8b9b; border-color:#2a3340}
+  .b-MOVE{background:#12283d; color:var(--blue); border-color:#234f78}
+  .b-OVER{background:#3a290b; color:var(--amber); border-color:#805a14}
+  .b-SETL{background:#102f38; color:var(--cyan); border-color:#1e5d70}
+  .b-HOLD{background:#0f2b22; color:var(--acc); border-color:#1f5c47}
+  .b-RUN {background:#261a3f; color:var(--purple); border-color:#5a3d94}
+  .b-BRAK{background:#2d2010; color:var(--amber); border-color:#694919}
+  .angle-bar{display:flex; align-items:baseline; gap:10px}
+  .angle-big{font-size:22px; font-weight:700; font-variant-numeric:tabular-nums; line-height:1.1}
+  .angle-sub{font-size:11.5px; color:var(--dim); font-variant-numeric:tabular-nums}
+  .angle-go{margin-left:auto; display:flex; align-items:center; gap:4px}
+  .angle-go input{
+    width:54px; height:25px; background:var(--sub); color:var(--text);
+    border:1px solid var(--line); border-radius:6px; text-align:center; font-size:12px;
+  }
+  .slider-wrap{position:relative; padding:2px 0}
+  .slider-wrap input[type=range]{
+    width:100%; -webkit-appearance:none; height:5px; border-radius:3px;
+    background:#2a3444; outline:none; margin:0;
+  }
+  .slider-wrap input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:15px; height:15px; border-radius:50%;
+    background:var(--acc); cursor:pointer; border:2px solid #0d1117;
+  }
+  .slider-wrap input[type=range].p360::-webkit-slider-thumb{background:var(--purple)}
+  .slider-scale{display:flex; justify-content:space-between; font-size:10.5px; color:#5d6a7a; margin-top:3px}
+  .jog-row{display:grid; grid-template-columns:1fr 62px 1fr; gap:7px}
+  .jog-btn{
+    height:38px; border-radius:8px; border:1px solid #352b54;
+    background:#1e1930; color:#e5d8ff; font-size:12.5px; font-weight:600;
+    cursor:pointer; user-select:none; touch-action:none; transition:.08s;
+  }
+  .jog-btn:hover{background:#292045; border-color:#5b4694}
+  .jog-btn.active,.jog-btn:active{background:var(--purple); color:#120824; border-color:var(--purple)}
+  .jog-stop{
+    height:38px; border-radius:8px; border:1px solid #5c1f26;
+    background:#2a1418; color:var(--red); font-weight:700; font-size:12px; cursor:pointer;
+  }
+  .nudges{display:grid; grid-template-columns:repeat(6,1fr); gap:5px}
+  .nudges button{
+    height:26px; border-radius:6px; border:1px solid var(--line);
+    background:#1a222d; color:var(--text); font-size:11px; cursor:pointer; padding:0;
+  }
+  .nudges button:hover{background:#243040}
+  .nudges button:active{background:var(--acc); color:#04120c}
+  .nudges.n360 button:active{background:var(--purple); color:#120824}
+  .lim-row{
+    display:flex; align-items:center; gap:5px; flex-wrap:wrap;
+    padding-top:6px; border-top:1px dashed #232c38; font-size:11.5px; color:var(--dim);
+  }
+  .lim-row input[type=number]{
+    width:50px; height:23px; background:var(--sub); color:var(--text);
+    border:1px solid var(--line); border-radius:5px; text-align:center; font-size:11.5px;
+  }
+  .jfoot{display:flex; align-items:center; gap:6px; flex-wrap:wrap}
+  .jfoot .chk{margin-right:auto; color:var(--dim)}
+  .arm-side{display:flex; flex-direction:column; gap:12px}
+  .arm-presets{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px}
+  .arm-presets button{
+    height:32px; border-radius:7px; border:1px solid var(--line);
+    background:#1a222d; color:var(--text); font-size:11.5px; cursor:pointer; padding:0 4px;
+  }
+  .arm-presets button.rec{background:#12352a; border-color:#1f5c47; color:var(--acc)}
+  .arm-prow{display:grid; grid-template-columns:92px 1fr 54px; align-items:center; gap:7px; margin-bottom:8px}
+  .arm-prow label{font-size:12px; color:var(--dim)}
+  .arm-prow input[type=range]{width:100%; -webkit-appearance:none; height:4px; border-radius:2px; background:#2a3444}
+  .arm-prow input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; width:14px; height:14px; border-radius:50%; background:var(--acc); cursor:pointer}
+  .arm-prow input[type=number]{
+    width:54px; height:24px; background:var(--sub); color:var(--text);
+    border:1px solid var(--line); border-radius:5px; text-align:center; font-size:12px;
+  }
+  .slot-list{display:flex; flex-direction:column; gap:6px; margin-top:8px}
+  .slot{
+    display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:6px;
+    padding:6px 8px; border-radius:8px; background:var(--sub); border:1px solid var(--line);
+  }
+  .slot-name{font-size:12px; color:var(--text); font-weight:600}
+  .slot-val{font-size:11px; color:var(--dim); font-family:Consolas,monospace}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>HEU_car 寻迹+机械臂综合控制台 v5.0<span>v4.5实测固化 · 手动/自动停点模式 · 4轴机械臂联调 · 独占端口</span></h1>
+  <div class="grow"></div>
+  <button class="btn estop" id="estopBtn" title="底盘刹车 + 机械臂全轴泄力（快捷键：Space 或 Esc）">🛑 全车急停 (X)</button>
+  <button class="btn amber" id="armStopTopBtn" title="仅机械臂停转并泄力，不影响底盘停点等待状态">🦾 臂泄力 (AX)</button>
+  <button class="btn acc" id="saveBtn" title="将全部底盘、停点模式与寻迹参数写入 EEPROM">💾 存盘 (W)</button>
+  <button class="btn" id="syncBtn" title="读取车端当前全部参数与机械臂状态">↻ 同步</button>
+  <div class="pill" id="pill"><i class="dot"></i><span id="pillText">点击连接串口</span></div>
+</header>
+
+<main>
+  <div id="warn"></div>
+
+  <!-- 常驻视图切换与「继续寻迹」条 -->
+  <div class="tab-bar">
+    <button class="tab-btn active" data-tab="track">🛤️ 寻迹调参</button>
+    <button class="tab-btn" data-tab="arm">🦾 机械臂调试</button>
+    <button class="tab-btn" data-tab="both">🎛️ 同屏联调</button>
+    <div class="grow"></div>
+    <span class="mini-stat">状态：<b id="miniStTxt">IDLE</b> · 停点：<b id="miniStopTxt">0/5</b></span>
+    <button class="btn" id="btnContTop" disabled title="在手动停点 HOLD（或自动停点 PAUSE）期间点击立即继续寻迹">▶ 继续寻迹 (CONT)</button>
+  </div>
+
+  <div class="layout" id="trackSection">
+    <!-- 左列：实时探头可视化 + 启停控制 + 双起步补偿方案调试 -->
+    <div class="col">
+      <div class="card">
+        <h2>实时寻迹检测与任务状态<span>锁定 v4.1 跑通接口 · 最外距 6.2cm · 中距 0.7cm</span></h2>
+
+        <div class="status-bar">
+          <div class="st-badge st-IDLE" id="stBadge">待机 IDLE</div>
+          <div>
+            <div style="font-size:11px;color:var(--dim);margin-bottom:4px">停止点进度（12×2cm 横线）</div>
+            <div class="stops-wrap" id="stopsWrap"></div>
+          </div>
+          <div class="rem-box">
+            <div class="rem-big" id="remVal">0.0s</div>
+            <div class="rem-lbl" id="remLbl">倒计时</div>
+          </div>
+        </div>
+
+        <div class="sensor-stage">
+          <div class="track-ruler">
+            <div class="track-line-sim lost" id="lineSim"></div>
+            <div class="probe probe-x1" id="pr0">L2</div>
+            <div class="probe probe-x2" id="pr1">L1</div>
+            <div class="probe probe-x3" id="pr2">R1</div>
+            <div class="probe probe-x4" id="pr3">R2</div>
+          </div>
+          <div class="meta-row">
+            <span>档位：<b id="errVal" style="color:var(--text)">走廊直行</b></span>
+            <span>RAW：<code id="rawVal">0000</code></span>
+            <span>BLK：<code id="blkVal">0000</code></span>
+            <span>窗口表决 FLT：<code class="flt" id="fltVal">0000</code></span>
+            <span class="grow"></span>
+            <span class="s1-ind" id="s1Ind"><i></i>S1 (A2)：<b id="s1Txt">松开</b></span>
+          </div>
+        </div>
+
+        <div class="probe-cards">
+          <div class="pcard" id="pc0"><div class="pk">最左 (L2)</div><div class="pp">D4 PJ1</div><div class="pv" id="pv0">白底</div></div>
+          <div class="pcard" id="pc1"><div class="pk">中左 (L1)</div><div class="pp">A0 CSB1-TR</div><div class="pv" id="pv1">白底</div></div>
+          <div class="pcard" id="pc2"><div class="pk">中右 (R1)</div><div class="pp">A4 红外口</div><div class="pv" id="pv2">白底</div></div>
+          <div class="pcard" id="pc3"><div class="pk">最右 (R2)</div><div class="pp">A1 CSB1-EC</div><div class="pv" id="pv3">白底</div></div>
+        </div>
+
+        <div class="pwm-grid">
+          <div class="pwm-box">
+            <div class="pwm-head"><span>新左轮实际 PWM</span><b id="pwmLTxt">0</b></div>
+            <div class="pwm-track"><div class="pwm-mid"></div><div class="pwm-fill" id="pwmLBar"></div></div>
+          </div>
+          <div class="pwm-box">
+            <div class="pwm-head"><span>新右轮实际 PWM</span><b id="pwmRTxt">0</b></div>
+            <div class="pwm-track"><div class="pwm-mid"></div><div class="pwm-fill" id="pwmRBar"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ★ v4.3 新增核心卡片：停点预调转向（方案1）+ 单轮提前启动补偿（方案2）-->
+      <div class="card">
+        <h2>③ 起步防右偏双方案调试<span>可各自独立开关对比，也可组合联调</span></h2>
+
+        <!-- 方案 1 -->
+        <div class="sub-box">
+          <div class="sub-title">
+            <span>方案 1 · 停点 1~4 模式（自动/手动）与预调转向</span>
+            <div style="display:flex;gap:5px;flex-wrap:wrap">
+              <button class="btn sm" id="btnModeAllAuto" title="将所有中间停点设为自动模式（停满 PMS 后自动继续）">全部自动</button>
+              <button class="btn sm amber" id="btnModeAllManual" title="将所有中间停点设为手动模式（停下后等点击「继续寻迹」）">全部手动</button>
+              <button class="btn sm" id="btnTurnAllOff" title="将 4 个停点预调时长全部归 0，方便单测方案 2">预调归0</button>
+              <button class="btn sm blue" id="btnTurnPreset" title="恢复 v4.5 实测默认预设：P1左0 / P2右200 / P3左0 / P4右250, LTO=185, LTI=60">实测默认预设</button>
+            </div>
+          </div>
+
+          <div class="sp-table" id="stopTurnRows"></div>
+
+          <div class="cfg-grid">
+            <div class="citem">
+              <label>预调外轮力度 LTO</label>
+              <input type="number" id="lch-LTO" min="80" max="240" step="5" value="165">
+            </div>
+            <div class="citem">
+              <label>预调内轮力度 LTI</label>
+              <input type="number" id="lch-LTI" min="-150" max="180" step="5" value="45">
+            </div>
+          </div>
+          <div class="hint" style="margin-top:6px">
+            点每行右侧 <b>▶ 试跑</b> 可原地演练该停点起步（抢跑 + 预调转向 + 500ms 直行自动停），不用跑全程！内轮 <code>LTI</code> 调小到 <code>0</code> 或负值转得更急。
+          </div>
+        </div>
+
+        <!-- 方案 2 -->
+        <div class="sub-box">
+          <div class="sub-title amber">
+            <span>方案 2 · 起步单轮提前启动补偿（治右轮阻力大起步右移）</span>
+            <button class="btn sm amber" id="btnTestLead">▶ 直跑 1.5s 测起步偏</button>
+          </div>
+          <div class="cfg-grid">
+            <div class="citem" style="grid-column:1 / -1">
+              <label>提前启动轮 LEAD</label>
+              <select id="lch-LEAD" style="width:185px">
+                <option value="0">0 · 关闭（双轮同时启）</option>
+                <option value="2">2 · 右轮提前先启（治起步右偏）</option>
+                <option value="1">1 · 左轮提前先启（治起步左偏）</option>
+              </select>
+            </div>
+            <div class="citem">
+              <label>提前时长 LDMS (ms)</label>
+              <input type="number" id="lch-LDMS" min="0" max="250" step="10" value="60">
+            </div>
+            <div class="citem">
+              <label>抢跑力度 LDPW</label>
+              <input type="number" id="lch-LDPW" min="80" max="230" step="5" value="165">
+            </div>
+          </div>
+          <div class="hint" style="margin-top:6px">
+            选 <code>右轮提前先启</code> 后，车从静止起步的前 <code>LDMS</code> 毫秒只推右轮（力度 <code>LDPW</code>），随后左轮立刻切入；对 S1 启动、停点再起步及「定时直跑」全部生效。
+          </div>
+        </div>
+      </div>
+
+      <!-- ★ v4.5 新增卡片：终点调整（第 TGT 个停点停顿后左轮前进微调姿态）-->
+      <div class="card">
+        <h2>④ 终点调整（第 5 停点停顿后左轮前进调姿）<span>调完点「存盘 (W)」写入 EEPROM</span></h2>
+        <div class="sub-box">
+          <div class="sub-title">
+            <span>到达第 TGT 个停点 → 先刹停等待 → 仅左轮前进 → 刹停完成 DONE</span>
+            <div style="display:flex;gap:6px">
+              <button class="btn sm" id="btnEndOff" title="将左轮前进时长归 0，跳过终点调姿">关闭(0ms)</button>
+              <button class="btn sm acc" id="btnTestEnd" title="原地只执行左轮前进调姿动作（按当前 EAPW / EAMS），方便现场调试">▶ 原地试调姿态</button>
+            </div>
+          </div>
+          <div class="cfg-grid">
+            <div class="citem">
+              <label>终点前进速度 EAPW</label>
+              <input type="number" id="end-EAPW" min="0" max="255" step="5" value="120">
+            </div>
+            <div class="citem">
+              <label>前进时长 EAMS (ms)</label>
+              <input type="number" id="end-EAMS" min="0" max="1000" step="10" value="250">
+            </div>
+            <div class="citem">
+              <label>终点先停时长 EWMS (ms)</label>
+              <input type="number" id="end-EWMS" min="0" max="10000" step="100" value="2000">
+            </div>
+            <div class="citem">
+              <label>调姿驱动轮 EAW</label>
+              <select id="end-EAW" style="width:142px">
+                <option value="1">1 · 物理左轮前进（默认）</option>
+                <option value="2">2 · 物理右轮前进</option>
+              </select>
+            </div>
+          </div>
+          <div class="hint" style="margin-top:6px">
+            默认：第 5 个停点先停 <code>2000ms</code>，再仅所选物理轮以速度 <code>120</code> 前进 <code>250ms</code>（上限 <code>1000ms</code>）微调车身姿态，随后刹停进入 <code>DONE</code>。将 <code>EAMS</code> 或 <code>EAPW</code> 设为 <code>0</code> 即关闭。已修复 <code>D5/D6</code> 与 <code>D8–D11</code> 交叉配对导致单轮不动的问题。
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>启停控制 &amp; 手动点动 / 定时直跑</h2>
+
+        <div class="action-row">
+          <button class="btn acc" id="btnS1">▶ 模拟 S1 启动（等3s → 5停点）</button>
+          <button class="btn blue" id="btnGo">⚡ 立即寻迹（跳过3s）</button>
+        </div>
+        <button class="btn" id="btnContMain" disabled style="width:100%;height:38px;margin-bottom:10px;font-size:13.5px" title="手动停点等待时点击继续寻迹（发 CONT）">▶ 继续寻迹 (CONT) — 手动停点等待中点击恢复</button>
+
+        <div class="pad-wrap">
+          <div class="pad">
+            <div></div>
+            <button data-jog="MF">▲ 前进</button>
+            <div></div>
+            <button data-jog="ML">◀ 左旋</button>
+            <button class="stop" id="btnStopPad">■ 停</button>
+            <button data-jog="MR">右旋 ▶</button>
+            <div></div>
+            <button data-jog="MB">▼ 后退</button>
+            <div></div>
+          </div>
+
+          <div class="single-col">
+            <div class="single-row">
+              <button class="btn amber" data-jog="MFL" title="按住只转新左轮前进">仅左轮正转</button>
+              <button class="btn amber" data-jog="MFR" title="按住只转新右轮前进">仅右轮正转</button>
+            </div>
+            <div class="run-row">
+              <span style="font-size:12px;color:var(--dim)">直跑测偏</span>
+              <input type="number" id="runMsIn" min="200" max="5000" step="200" value="2000">
+              <span style="font-size:12px;color:var(--dim)">ms</span>
+              <button class="btn acc" id="btnRun" style="flex:1">定时直跑</button>
+            </div>
+            <div style="font-size:11px;color:#6e7d8f;line-height:1.45">
+              v5.0 默认已固化 v4.5 实测参数与正确配对（<code>SW=0, IL=1, IR=1</code>），烧录即用！
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 右列：快速电机补偿调节 + 窗口滤波与寻迹参数 -->
+    <div class="col">
+      <div class="card">
+        <h2>① 快速电机补偿调节<span>实时生效 · 点顶部「存盘」断电不丢</span></h2>
+
+        <div id="motorSliders"></div>
+
+        <div class="toggles">
+          <label class="chk"><input type="checkbox" id="chkSwap"> 180°左右轮对调 (SW)</label>
+          <label class="chk"><input type="checkbox" id="chkPol" checked> 黑线=LOW (实测默认)</label>
+          <label class="chk"><input type="checkbox" id="chkInvL" checked> 翻转左轮极性 (IL)</label>
+          <label class="chk"><input type="checkbox" id="chkInvR" checked> 翻转右轮极性 (IR)</label>
+        </div>
+
+        <div style="display:flex;gap:7px;margin-top:11px;flex-wrap:wrap">
+          <button class="btn acc" id="saveBtn2" style="flex:1">💾 写入 EEPROM</button>
+          <button class="btn blue" id="copyBtn" style="flex:1">📋 复制参数报告</button>
+          <button class="btn" id="defBtn">恢复默认</button>
+        </div>
+
+        <div class="hint">
+          <b>调偏口诀</b>：右轮阻力大起步右移 → 除了左侧「方案 2 右轮抢跑」，也可以调高 <b>右轮加力 TR</b>（如 `10~20`）或压低 <b>左轮倍率 GL</b>（256=1.0×），调好务必点「写入 EEPROM」。
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>② v5.0 窗口众数滤波 · 温和分档 · 停点参数<span>改完回车或失焦即生效</span></h2>
+
+        <div class="cfg-grid" id="cfgGrid"></div>
+
+        <div class="toggles" style="margin-top:9px;padding-top:8px">
+          <label class="chk"><input type="checkbox" id="chkBuz" checked> 蜂鸣器提示音 (A3)</label>
+          <label class="chk"><input type="checkbox" id="chkTel" checked> 实时回传遥测 (~12Hz)</label>
+        </div>
+
+        <div class="hint">
+          <b>离点顺序说明</b>：停点满 3s 后依次执行 ① 方案 2 单轮抢跑（若开）→ ② 方案 1 该停点预调转向（若开）→ ③ 纯直行脱离横线，遇 <code>1000/0001</code> 或满 <code>LVMS</code> 恢复计数。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ★ v5.0 整合：机械臂混合舵机调试面板（2×180° + 2×360°，从 arm-tester v2.1 移植）-->
+  <div id="armSection" class="view-hidden">
+    <div class="arm-layout">
+      <div class="joints-grid" id="jointsGrid"></div>
+      <div class="arm-side">
+        <div class="card">
+          <h2>180° 主臂抗静摩擦策略<span>作用于 S / E</span></h2>
+          <div class="arm-presets">
+            <button class="rec" id="armPresetRec">推荐抗卡顿</button>
+            <button id="armPresetStrong">强力破静摩</button>
+            <button id="armPresetLegacy">1°慢爬对照</button>
+          </div>
+          <div id="armCfgRows"></div>
+          <div class="hint">
+            <b>S / E（180°）</b>：大步长保力矩 + 末端过冲回拉。<br>
+            <b>B / G（360°）</b>：按住点动 / 限时短脉冲（走 <code>ARUN</code> 绝不与底盘冲突）+ 自动停转泄力。
+          </div>
+        </div>
+        <div class="card">
+          <h2>主臂姿态 (S, E) &amp; 标定报告</h2>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+            <button class="btn acc" id="armMidBtn" style="flex:1">S/E 回中位 (AM)</button>
+            <button class="btn amber" id="armDetachBtn" style="flex:1">仅臂泄力 (AX)</button>
+          </div>
+          <button class="btn blue" id="armCopyCalBtn" style="width:100%">📋 复制机械臂标定报告</button>
+          <div class="slot-list" id="armSlotList"></div>
+          <div class="hint">
+            在「手动停点 HOLD」期间可安全操作四轴机械臂执行抓取，动作完成后点顶部<b>「▶ 继续寻迹 (CONT)」</b>即可发车。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 底部串口监视器 + 运行日志录制导出 -->
+  <div class="card">
+    <h2>串口监视器 &amp; 运行日志录制导出<span>录制自动捕获完整 [TRK]/[MOT]/[CFG]/[LCH]/[END]/[MOD]/[ARM*] 与指令</span></h2>
+
+    <div class="rec-bar">
+      <button class="btn rec" id="btnRecStart">🔴 开始记录</button>
+      <button class="btn" id="btnRecStop" disabled>⏹ 停止记录</button>
+      <button class="btn amber" id="btnRecMark" disabled title="在当前时间点插一条人工标记">📌 打标记</button>
+      <button class="btn blue" id="btnRecExport" disabled>💾 导出日志 (.log)</button>
+      <button class="btn sm" id="btnRecCopy" disabled>📋 复制日志</button>
+      <div class="grow"></div>
+      <span class="rec-badge" id="recBadge"><i></i><span id="recStat">未录制 · 0 行</span></span>
+    </div>
+
+    <div class="log-tools">
+      <form class="cmd-form" id="cmdForm">
+        <input type="text" id="cmdInput" placeholder="手工命令（例：CONT / CSTM 1 1 / AS 90 / ARUN B 1 150 / AX / TESTEND / W / Q）">
+        <button class="btn" type="submit">发送</button>
+      </form>
+      <label class="chk"><input type="checkbox" id="hideTrk" checked> 折叠 [TRK]</label>
+      <label class="chk"><input type="checkbox" id="hideArm" checked> 折叠 [ARM]</label>
+      <button class="btn sm" id="clearLogBtn">清空屏显</button>
+      <button class="btn sm" id="disconnectBtn">断开串口</button>
+    </div>
+    <pre id="log"></pre>
+  </div>
+</main>
+
+<script>
+/* ================= 状态数据模型 (v5.0 固化 v4.5 实测 + 停点模式 + 机械臂) ================= */
+const MOT = { TL:0, TR:0, GL:256, GR:290, MIN:38, SW:0, IL:1, IR:1, POL:1 };
+const CFG = {
+  SPD:76, S1O:105, S1I:50, S2O:125, S2I:50,
+  DT:20, HIT:2, WMOD:1,
+  KICK:140, KMS:150, LVMS:1400,
+  WMS:3000, PMS:3000, TGT:5, MINP:3, CFMS:30, LOST:5000,
+  BUZ:1, TEL:1
+};
+const LCH = {
+  D1:-1, T1:0, D2:1, T2:200, D3:-1, T3:0, D4:1, T4:250,
+  LTO:185, LTI:60,
+  LEAD:0, LDMS:60, LDPW:165
+};
+const END = {
+  EWMS:2000, EAMS:510, EAPW:120, EAW:1
+};
+const MOD = { M1:0, M2:0, M3:0, M4:0, MD:0 };
+const TRK = { st:'IDLE', cnt:0, tgt:5, rem:0, raw:'1111', blk:'0000', flt:'0000', err:0, l:0, r:0, s1:0 };
+
+const ST_LABELS = {
+  IDLE:   '待机 IDLE',
+  WAIT:   '起步等待 WAIT',
+  TRACK:  '窗口寻迹 TRACK',
+  PAUSE:  '自动停点 PAUSE',
+  HOLD:   '手动等继续 HOLD',
+  LEAVE:  '离点起步 LEAVE',
+  ENDW:   '终点停顿 ENDW',
+  ENDA:   '终点调姿 ENDA',
+  DONE:   '任务完成 DONE',
+  MANUAL: '手动/演练 MANUAL',
+};
+
+/* ---- 机械臂混合舵机数据模型 (ArmTest v2.1) ---- */
+const ARM_360 = [
+  { key:'B', name:'Base 底座旋转', port:'J1 / D2', negLabel:'◀ 按住反转', posLabel:'按住正转 ▶',
+    curUs:1500, dir:0, state:'OFF', auto:true, stopUs:1500, speedUs:120 },
+  { key:'G', name:'Gripper 夹爪',  port:'J9 / D3', negLabel:'◀ 按住方向-', posLabel:'按住方向+ ▶',
+    curUs:1500, dir:0, state:'OFF', auto:true, stopUs:1500, speedUs:100 },
+];
+const ARM_180 = [
+  { key:'S', name:'Shoulder 右大臂', port:'J2 / D7',  cur:90, target:90, state:'OFF', auto:false, min:0, max:180 },
+  { key:'E', name:'Elbow 左前臂',    port:'J3 / D12', cur:90, target:90, state:'OFF', auto:false, min:0, max:180 },
+];
+const ARM_ST_LABELS = {
+  OFF:'泄力 OFF', MOVE:'大步移动 MOVE', OVER:'过冲加力 OVER',
+  SETL:'回拉稳态 SETL', HOLD:'保持 HOLD', RUN:'转动中 RUN', BRAK:'刹车 BRAK',
+};
+const ARM_CFG_META = [
+  { k:'STEP', cmd:'CSTEP',  label:'大步长 (°)',     min:0,   max:30,   step:1,  val:5 },
+  { k:'MS',   cmd:'CMS',    label:'步进间隔 (ms)',  min:0,   max:300,  step:5,  val:45 },
+  { k:'OVR',  cmd:'COVR',   label:'末端过冲 (°)',   min:0,   max:15,   step:1,  val:5 },
+  { k:'HOLD', cmd:'CHOLD',  label:'过冲保持 (ms)',  min:20,  max:600,  step:10, val:120 },
+  { k:'DLY',  cmd:'CDELAY', label:'泄力延时 (ms)',  min:100, max:3000, step:50, val:450 },
+];
+const ARM_SLOT_NAMES = ['姿态1 · 竖直待命', '姿态2 · 水平前伸', '姿态3 · 低位抓取', '姿态4 · 收起停放'];
+const ARM_STORAGE_KEY = 'heu_arm_tester_se_slots_v2';
+
+const MOTOR_SLIDERS = [
+  { k:'GL',  cmd:'GL',   label:'左轮倍率 GL', min:150, max:340, step:1, nudge:4 },
+  { k:'GR',  cmd:'GR',   label:'右轮倍率 GR', min:150, max:340, step:1, nudge:4 },
+  { k:'TL',  cmd:'TL',   label:'左轮加力 TL', min:0,   max:80,  step:1, nudge:3 },
+  { k:'TR',  cmd:'TR',   label:'右轮加力 TR', min:0,   max:80,  step:1, nudge:3 },
+  { k:'MIN', cmd:'CMIN', label:'死区底限 MIN', min:0,   max:110, step:2, nudge:5 },
+];
+
+const CFG_ITEMS = [
+  { k:'SPD',  cmd:'CSPD',  label:'走廊直行 SPD',      min:50,   max:200,   step:2 },
+  { k:'DT',   cmd:'CDT',   label:'窗口周期 DT (ms)',  min:20,   max:150,   step:10 },
+  { k:'HIT',  cmd:'CHIT',  label:'最少命中帧 HIT',    min:1,    max:8,     step:1 },
+  { k:'WMOD', cmd:'CWMOD', label:'0000 全白策略',     type:'select', opts:[[1,'走廊直行/弯道续转'],[0,'一律当0110直行']] },
+  { k:'S1O',  cmd:'CS1O',  label:'1100/0011 外轮',    min:60,   max:230,   step:5 },
+  { k:'S1I',  cmd:'CS1I',  label:'1100/0011 内轮',    min:-150, max:180,   step:5 },
+  { k:'S2O',  cmd:'CS2O',  label:'1000/0001 外轮',    min:60,   max:240,   step:5 },
+  { k:'S2I',  cmd:'CS2I',  label:'1000/0001 内轮',    min:-150, max:180,   step:5 },
+  { k:'KICK', cmd:'CKICK', label:'破静摩力度 KICK',   min:80,   max:230,   step:5 },
+  { k:'KMS',  cmd:'CKMS',  label:'破静摩时长 (ms)',   min:0,    max:400,   step:10 },
+  { k:'LVMS', cmd:'CLVMS', label:'离点兜底 LVMS(ms)', min:0,    max:4000,  step:100 },
+  { k:'LOST', cmd:'CLOST', label:'全白停机保护(ms)',  min:0,    max:10000, step:500 },
+  { k:'TGT',  cmd:'CTGT',  label:'目标停点数 TGT',    min:1,    max:10,    step:1 },
+  { k:'MINP', cmd:'CMINP', label:'停点最少路数',      type:'select', opts:[[3,'3路及以上'],[4,'4路全黑/外侧']] },
+  { k:'CFMS', cmd:'CCFMS', label:'停点防抖 (ms)',     min:10,   max:200,   step:5 },
+  { k:'WMS',  cmd:'CWMS',  label:'起步等待 (ms)',     min:0,    max:10000, step:500 },
+  { k:'PMS',  cmd:'CPMS',  label:'停点停留 (ms)',     min:0,    max:10000, step:500 },
+];
+
+/* ================= 工具与屏显日志 ================= */
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const logEl = document.getElementById('log');
+
+function pad2(n){ return String(n).padStart(2, '0'); }
+function pad3(n){ return String(n).padStart(3, '0'); }
+
+function nowClockMs(){
+  const d = new Date();
+  return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}.${pad3(d.getMilliseconds())}`;
+}
+
+function nowFileStamp(){
+  const d = new Date();
+  return `${d.getFullYear()}${pad2(d.getMonth()+1)}${pad2(d.getDate())}_${pad2(d.getHours())}${pad2(d.getMinutes())}${pad2(d.getSeconds())}`;
+}
+
+function log(text, cls='rx'){
+  const t = new Date().toTimeString().slice(0,8);
+  const div = document.createElement('div');
+  const spT = document.createElement('span'); spT.className = 't'; spT.textContent = t;
+  const spM = document.createElement('span'); spM.className = cls; spM.textContent = text;
+  div.appendChild(spT); div.appendChild(spM);
+  logEl.appendChild(div);
+  while (logEl.childElementCount > 450) logEl.removeChild(logEl.firstChild);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function showWarn(html){
+  const w = document.getElementById('warn');
+  w.style.display = 'block';
+  w.innerHTML = html;
+}
+function hideWarn(){ document.getElementById('warn').style.display = 'none'; }
+
+function errModeText(err){
+  if (err === 0)   return '走廊直行 (0)';
+  if (err === -15) return '左轻柔修 (-15)';
+  if (err ===  15) return '右轻柔修 (+15)';
+  if (err <= -25)  return '左弯/左预调 (-30)';
+  if (err >=  25)  return '右弯/右预调 (+30)';
+  return String(err);
+}
+
+function dirText(d){
+  return d < 0 ? '左' : (d > 0 ? '右' : '直');
+}
+
+/* ================= 后台全量日志录制器 ================= */
+const REC = {
+  active: false,
+  startMs: 0,
+  startIso: '',
+  lines: [],
+  trkCount: 0,
+  blkHist: Object.create(null),
+  fltHist: Object.create(null),
+  markSeq: 0,
+  timer: null,
+};
+
+function recElapsedStr(){
+  const sec = Math.max(0, (performance.now() - REC.startMs) / 1000);
+  return '+' + sec.toFixed(3).padStart(7, ' ') + 's';
+}
+
+function updateRecUi(){
+  const bStart  = document.getElementById('btnRecStart');
+  const bStop   = document.getElementById('btnRecStop');
+  const bMark   = document.getElementById('btnRecMark');
+  const bExport = document.getElementById('btnRecExport');
+  const bCopy   = document.getElementById('btnRecCopy');
+  const badge   = document.getElementById('recBadge');
+  const stat    = document.getElementById('recStat');
+
+  bStart.classList.toggle('active', REC.active);
+  bStart.textContent = REC.active ? '🔴 录制中…' : '🔴 开始记录';
+  bStart.disabled = REC.active;
+  bStop.disabled  = !REC.active;
+  bMark.disabled  = !REC.active;
+
+  const hasData = REC.lines.length > 0;
+  bExport.disabled = !hasData;
+  bCopy.disabled   = !hasData;
+
+  badge.classList.toggle('on', REC.active);
+  if (REC.active){
+    const sec = Math.floor((performance.now() - REC.startMs) / 1000);
+    const mm = pad2(Math.floor(sec / 60));
+    const ss = pad2(sec % 60);
+    stat.textContent = `录制中 ${mm}:${ss} · ${REC.lines.length} 行 (${REC.trkCount} 帧)`;
+  } else if (hasData){
+    stat.textContent = `已停止 · ${REC.lines.length} 行 (${REC.trkCount} 帧) 待导出`;
+  } else {
+    stat.textContent = '未录制 · 0 行';
+  }
+}
+
+function recAppend(dir, text){
+  if (!REC.active) return;
+  REC.lines.push(`${nowClockMs()} ${recElapsedStr()} [${dir}] ${text}`);
+  if (REC.lines.length > 60000){
+    REC.lines.shift();
+  }
+}
+
+function recFormatHist(hist, total){
+  const entries = Object.entries(hist).sort((a, b) => b[1] - a[1]);
+  if (!entries.length || total <= 0) return '（无 [TRK] 帧）';
+  return entries.map(([k, v]) => `${k}:${v}(${(v * 100 / total).toFixed(1)}%)`).join('  ');
+}
+
+function buildRecText(){
+  const out = [...REC.lines];
+  const durSec = REC.startMs > 0 ? ((performance.now() - REC.startMs) / 1000).toFixed(2) : '0.00';
+  out.push('');
+  out.push('# ================= 统计摘要 =================');
+  out.push(`# 导出时间: ${new Date().toLocaleString()} | 录制行数: ${REC.lines.length} | [TRK] 帧数: ${REC.trkCount} | 历时: ${durSec}s`);
+  out.push(`# 实时 BLK 分布: ${recFormatHist(REC.blkHist, REC.trkCount)}`);
+  out.push(`# 滤波 FLT 分布: ${recFormatHist(REC.fltHist, REC.trkCount)}`);
+  return out.join('\n') + '\n';
+}
+
+function startRecording(){
+  REC.active   = true;
+  REC.startMs  = performance.now();
+  REC.startIso = new Date().toLocaleString();
+  REC.lines    = [];
+  REC.trkCount = 0;
+  REC.blkHist  = Object.create(null);
+  REC.fltHist  = Object.create(null);
+  REC.markSeq  = 0;
+
+  REC.lines.push('# ============================================================');
+  REC.lines.push('# HEU_car 寻迹+机械臂综合实测日志 (Console v5.0)');
+  REC.lines.push(`# 开始时间: ${REC.startIso}`);
+  REC.lines.push(`# 起始快照 MOT: ${JSON.stringify(MOT)}`);
+  REC.lines.push(`# 起始快照 CFG: ${JSON.stringify(CFG)}`);
+  REC.lines.push(`# 起始快照 LCH: ${JSON.stringify(LCH)}`);
+  REC.lines.push(`# 起始快照 END: ${JSON.stringify(END)}`);
+  REC.lines.push(`# 起始快照 MOD: ${JSON.stringify(MOD)}`);
+  REC.lines.push('# ============================================================');
+
+  if (REC.timer) clearInterval(REC.timer);
+  REC.timer = setInterval(updateRecUi, 400);
+  updateRecUi();
+  log('开始后台全量录制日志（含 [TRK]/[MOT]/[CFG]/[LCH]/[END]/[MOD]/[ARM*] 与指令）', 'warn');
+
+  if (connected) send('Q', false);
+}
+
+function stopRecording(){
+  if (!REC.active) return;
+  recAppend('SYS', '=== 用户停止录制 ===');
+  REC.active = false;
+  if (REC.timer){ clearInterval(REC.timer); REC.timer = null; }
+  updateRecUi();
+  log(`已停止录制：共 ${REC.lines.length} 行（${REC.trkCount} 条 [TRK] 帧），请点「导出日志」保存。`, 'warn');
+}
+
+function addRecMark(){
+  if (!REC.active) return;
+  REC.markSeq++;
+  const msg = `=== 用户标记 #${REC.markSeq} (ST=${TRK.st} STOP=${TRK.cnt}/${TRK.tgt} BLK=${TRK.blk} FLT=${TRK.flt} L=${TRK.l} R=${TRK.r}) ===`;
+  recAppend('MARK', msg);
+  log('📌 ' + msg, 'warn');
+  updateRecUi();
+}
+
+function exportRecording(){
+  if (!REC.lines.length){
+    log('当前没有可导出的录制日志，请先点「开始记录」。', 'err');
+    return;
+  }
+  const text = buildRecText();
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  const fname = `HEU_car_v5_0_${nowFileStamp()}.log`;
+  a.href = url;
+  a.download = fname;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  log(`已导出日志文件：${fname}（${REC.lines.length} 行 / ${REC.trkCount} 帧）`, 'ok');
+}
+
+async function copyRecording(){
+  if (!REC.lines.length) return;
+  try{
+    await navigator.clipboard.writeText(buildRecText());
+    log(`已复制完整录制日志到剪贴板（${REC.lines.length} 行）`, 'ok');
+  }catch(e){
+    log('复制失败，请使用「导出日志 (.log)」：' + (e.message || e), 'err');
+  }
+}
+
+/* ================= Web Serial ================= */
+let port = null, writer = null, reader = null, connected = false;
+const enc = new TextEncoder();
+
+function setPill(cls, text){
+  const p = document.getElementById('pill');
+  p.className = 'pill' + (cls ? ' ' + cls : '');
+  document.getElementById('pillText').textContent = text;
+}
+
+async function send(line, silentTx=false){
+  const s = String(line).trim();
+  if (!s) return;
+  if (!connected || !writer){
+    if (!silentTx) log('未连接串口，命令未发送：' + s, 'err');
+    return;
+  }
+  try{
+    await writer.write(enc.encode(s + '\n'));
+    recAppend('TX', s);
+    if (!silentTx) log('→ ' + s, 'tx');
+  }catch(e){
+    log('发送失败：' + (e.message || e), 'err');
+    await disconnect();
+  }
+}
+
+async function connect(){
+  if (!('serial' in navigator)){
+    showWarn('<b>当前浏览器不支持 Web Serial</b>：请用 <b>Edge 或 Chrome</b> 打开 <code>' + location.href + '</code>。');
+    log('浏览器不支持 Web Serial', 'err');
+    return;
+  }
+  try{
+    port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 9600, flowControl: 'none' });
+    writer = port.writable.getWriter();
+    connected = true;
+    hideWarn();
+    setPill('on', '已连接 · 9600');
+    log('串口已打开，等待板子同步 v5.0（寻迹+机械臂）参数…', 'ok');
+    readLoop();
+    setTimeout(() => { if (connected) send('Q'); }, 450);
+    setTimeout(() => { if (connected) send('Q'); }, 1700);
+  }catch(e){
+    const name = e.name || '';
+    const msg  = e.message || String(e);
+    if (name === 'NotFoundError'){ log('已取消选择串口', 'rx'); return; }
+    let tip = '打开串口失败：<code>' + msg + '</code>';
+    if (name === 'InvalidStateError' || /open|busy|denied|access/i.test(msg)){
+      tip = '<b>串口被其他程序占用</b>（请先关闭 Arduino IDE 串口监视器或其他调参窗口）。';
+    }
+    showWarn(tip);
+    setPill('bad', '连接失败');
+    log('连接失败：' + msg, 'err');
+  }
+}
+
+async function disconnect(){
+  stopJog(false);
+  stopAllArmJogTimers();
+  connected = false;
+  try{ if (reader){ await reader.cancel(); reader.releaseLock(); } }catch(_){}
+  try{ if (writer){ writer.releaseLock(); } }catch(_){}
+  try{ if (port){ await port.close(); } }catch(_){}
+  reader = null; writer = null; port = null;
+  setPill('', '点击连接串口');
+  log('串口已断开', 'rx');
+}
+
+async function readLoop(){
+  const dec = new TextDecoder('utf-8');
+  let buf = '';
+  try{
+    reader = port.readable.getReader();
+    while (connected){
+      const { value, done } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf('\n')) >= 0){
+        const line = buf.slice(0, idx).replace(/\r/g, '');
+        buf = buf.slice(idx + 1);
+        if (line.length > 0) onLine(line);
+      }
+    }
+  }catch(e){
+    if (connected){
+      log('串口读取中断：' + (e.message || e), 'err');
+      await disconnect();
+    }
+  }
+}
+
+/* ================= 车端遥测解析 ================= */
+function onLine(line){
+  recAppend('RX', line);
+
+  const hideTrk = document.getElementById('hideTrk').checked;
+  const hideArm = document.getElementById('hideArm').checked;
+  if (line.startsWith('[TRK] ')){
+    parseTrk(line);
+    if (!hideTrk) log(line, 'ok');
+    return;
+  }
+  if (line.startsWith('[MOT] ')){
+    parseKv(line, MOT);
+    renderMotorControls();
+    log(line, 'ok');
+    return;
+  }
+  if (line.startsWith('[CFG] ')){
+    parseKv(line, CFG);
+    renderCfgControls();
+    log(line, 'ok');
+    return;
+  }
+  if (line.startsWith('[LCH] ')){
+    parseKv(line, LCH);
+    renderLaunchControls();
+    log(line, 'ok');
+    return;
+  }
+  if (line.startsWith('[END] ')){
+    parseKv(line, END);
+    renderEndControls();
+    log(line, 'ok');
+    return;
+  }
+  if (line.startsWith('[MOD] ')){
+    parseKv(line, MOD);
+    renderLaunchControls();
+    log(line, 'ok');
+    return;
+  }
+  if (line.startsWith('[ACFG] ')){
+    parseArmCfgLine(line);
+    log(line, 'arm-c');
+    return;
+  }
+  if (line.startsWith('[ARM180]')){
+    parseArm180(line);
+    if (!hideArm) log(line, line.includes('/OVER/') ? 'ovr-c' : 'arm-c');
+    return;
+  }
+  if (line.startsWith('[ARM360]')){
+    parseArm360(line);
+    if (!hideArm) log(line, 'p360-c');
+    return;
+  }
+  if (line.startsWith('[错误]') || line.startsWith('[急停]') || line.startsWith('[保护]') || line.startsWith('[拦截]')){
+    log(line, 'err');
+    return;
+  }
+  if (line.startsWith('[停点]') || line.startsWith('[终点]') || line.startsWith('[完成]') || line.startsWith('[EEPROM]') || line.startsWith('[演练]') || line.startsWith('[机械臂]')){
+    log(line, 'warn');
+    return;
+  }
+  log(line, 'rx');
+}
+
+function parseKv(line, target){
+  const re = /\b([A-Z0-9]+)=(-?\d+)/g;
+  let m;
+  while ((m = re.exec(line)) !== null){
+    if (m[1] in target) target[m[1]] = parseInt(m[2], 10);
+  }
+}
+
+function parseTrk(line){
+  const parts = line.slice(6).trim().split(/\s+/);
+  if (parts.length < 9) return;
+  const ct = parts[1].split('/');
+  TRK.st  = parts[0];
+  TRK.cnt = parseInt(ct[0], 10) || 0;
+  TRK.tgt = parseInt(ct[1], 10) || CFG.TGT;
+  TRK.rem = parseInt(parts[2], 10) || 0;
+  TRK.raw = parts[3];
+  TRK.blk = parts[4];
+  if (parts.length >= 10){
+    TRK.flt = parts[5];
+    TRK.err = parseInt(parts[6], 10) || 0;
+    TRK.l   = parseInt(parts[7], 10) || 0;
+    TRK.r   = parseInt(parts[8], 10) || 0;
+    TRK.s1  = parseInt(parts[9], 10) || 0;
+  } else {
+    TRK.flt = TRK.blk;
+    TRK.err = parseInt(parts[5], 10) || 0;
+    TRK.l   = parseInt(parts[6], 10) || 0;
+    TRK.r   = parseInt(parts[7], 10) || 0;
+    TRK.s1  = parseInt(parts[8], 10) || 0;
+  }
+
+  if (REC.active){
+    REC.trkCount++;
+    REC.blkHist[TRK.blk] = (REC.blkHist[TRK.blk] || 0) + 1;
+    REC.fltHist[TRK.flt] = (REC.fltHist[TRK.flt] || 0) + 1;
+  }
+
+  renderTelemetry();
+}
+
+/* ================= 视图渲染 ================= */
+function renderTelemetry(){
+  const badge = document.getElementById('stBadge');
+  badge.className = 'st-badge st-' + TRK.st;
+  badge.textContent = ST_LABELS[TRK.st] || TRK.st;
+
+  const wrap = document.getElementById('stopsWrap');
+  const total = clamp(TRK.tgt || 5, 1, 10);
+  if (wrap.childElementCount !== total){
+    wrap.innerHTML = '';
+    for (let i = 1; i <= total; i++){
+      const d = document.createElement('div');
+      d.className = 'stop-dot';
+      d.textContent = String(i);
+      wrap.appendChild(d);
+    }
+  }
+  for (let i = 0; i < total; i++){
+    const d = wrap.children[i];
+    if (i < TRK.cnt){
+      d.className = (i === TRK.cnt - 1 && (TRK.st === 'PAUSE' || TRK.st === 'HOLD' || TRK.st === 'LEAVE' || TRK.st === 'ENDW' || TRK.st === 'ENDA'))
+                    ? 'stop-dot now' : 'stop-dot hit';
+    } else {
+      d.className = 'stop-dot';
+    }
+  }
+
+  const remEl = document.getElementById('remVal');
+  const lblEl = document.getElementById('remLbl');
+  remEl.textContent = (TRK.st === 'HOLD') ? 'HOLD' : ((TRK.rem / 1000).toFixed(1) + 's');
+  lblEl.textContent = TRK.st === 'WAIT' ? '起步倒计时'
+                    : TRK.st === 'PAUSE' ? '自动驻留'
+                    : TRK.st === 'HOLD' ? '等点继续寻迹'
+                    : TRK.st === 'ENDW' ? '终点停顿'
+                    : TRK.st === 'ENDA' ? '单轮调姿'
+                    : TRK.st === 'MANUAL' && TRK.rem > 0 ? '直跑/演练' : '空闲';
+
+  // 常驻状态与「继续寻迹」按钮状态同步
+  document.getElementById('miniStTxt').textContent = TRK.st;
+  document.getElementById('miniStopTxt').textContent = `${TRK.cnt}/${TRK.tgt}`;
+  const canCont = (TRK.st === 'HOLD' || TRK.st === 'PAUSE');
+  ['btnContTop', 'btnContMain'].forEach(id => {
+    const b = document.getElementById(id);
+    if (!b) return;
+    b.disabled = !canCont;
+    b.classList.toggle('cont-ready', canCont);
+  });
+
+  let blackCnt = 0;
+  for (let i = 0; i < 4; i++){
+    const isBlk = TRK.blk[i] === '1';
+    const rawCh = TRK.raw[i] || '-';
+    if (isBlk) blackCnt++;
+    document.getElementById('pr' + i).classList.toggle('black', isBlk);
+    document.getElementById('pc' + i).classList.toggle('black', isBlk);
+    document.getElementById('pv' + i).textContent = (isBlk ? '压黑线' : '白底') + ' (raw=' + rawCh + ')';
+  }
+
+  const lineSim = document.getElementById('lineSim');
+  lineSim.classList.remove('bar', 'lost');
+  if (blackCnt >= 3 || (TRK.blk[0] === '1' && TRK.blk[3] === '1')){
+    lineSim.classList.add('bar');
+  } else if (blackCnt === 0){
+    lineSim.classList.add('lost');
+  } else {
+    const leftPct = 37 + (TRK.err / 30) * 34;
+    lineSim.style.left = clamp(leftPct, 2, 72) + '%';
+  }
+
+  document.getElementById('errVal').textContent = errModeText(TRK.err);
+  document.getElementById('rawVal').textContent = TRK.raw;
+  document.getElementById('blkVal').textContent = TRK.blk;
+  document.getElementById('fltVal').textContent = TRK.flt;
+
+  const s1Ind = document.getElementById('s1Ind');
+  s1Ind.classList.toggle('pressed', TRK.s1 === 1);
+  document.getElementById('s1Txt').textContent = TRK.s1 === 1 ? '按下 HIGH' : '松开 LOW';
+
+  renderPwmBar('pwmLBar', 'pwmLTxt', TRK.l);
+  renderPwmBar('pwmRBar', 'pwmRTxt', TRK.r);
+}
+
+function renderPwmBar(barId, txtId, val){
+  const bar = document.getElementById(barId);
+  const txt = document.getElementById(txtId);
+  txt.textContent = (val > 0 ? '+' : '') + val;
+  const pct = clamp(Math.abs(val) / 255 * 50, 0, 50);
+  if (val >= 0){
+    bar.classList.remove('rev');
+    bar.style.left  = '50%';
+    bar.style.width = pct + '%';
+  } else {
+    bar.classList.add('rev');
+    bar.style.left  = (50 - pct) + '%';
+    bar.style.width = pct + '%';
+  }
+}
+
+/* ================= 构建停点模式 & 预调 & 抢跑控件 (v5.0) ================= */
+function buildLaunchControls(){
+  const root = document.getElementById('stopTurnRows');
+  root.innerHTML = '';
+  const labels = ['停点 1', '停点 2', '停点 3', '停点 4'];
+  for (let i = 1; i <= 4; i++){
+    const row = document.createElement('div');
+    row.className = 'sp-row';
+    row.innerHTML = `
+      <span class="sp-name">${labels[i-1]}</span>
+      <select id="mod-M${i}" title="停点 ${i} 停止模式（第 5 停点固定走终点调整）">
+        <option value="0">自动定时</option>
+        <option value="1">手动等继续</option>
+      </select>
+      <select id="lch-D${i}">
+        <option value="-1">◀ 左转预调</option>
+        <option value="0">▲ 纯直行</option>
+        <option value="1">▶ 右转预调</option>
+      </select>
+      <input type="number" id="lch-T${i}" min="0" max="1000" step="10" value="${LCH['T'+i]}" title="预调转向时长 (ms)">
+      <button class="btn sm acc" id="lch-test-${i}" title="原地演练停点 ${i} 再起步">▶ 试</button>
+    `;
+    root.appendChild(row);
+
+    const modSel = row.querySelector('#mod-M' + i);
+    const sel = row.querySelector('#lch-D' + i);
+    const inp = row.querySelector('#lch-T' + i);
+    modSel.addEventListener('change', () => {
+      const v = parseInt(modSel.value, 10) ? 1 : 0;
+      MOD['M' + i] = v;
+      send(`CSTM ${i} ${v}`);
+    });
+    sel.addEventListener('change', () => {
+      const v = parseInt(sel.value, 10);
+      LCH['D' + i] = v;
+      send(`CSTD ${i} ${v}`);
+    });
+    inp.addEventListener('change', () => {
+      const parsed = parseInt(inp.value, 10);
+      const v = clamp(Number.isNaN(parsed) ? 0 : parsed, 0, 1000);
+      LCH['T' + i] = v; inp.value = v;
+      send(`CSTT ${i} ${v}`);
+    });
+    row.querySelector('#lch-test-' + i).addEventListener('click', () => {
+      stopJog(false);
+      send(`TESTP ${i}`);
+    });
+  }
+
+  const bindNum = (id, key, cmd, lo, hi) => {
+    const el = document.getElementById(id);
+    el.addEventListener('change', () => {
+      const parsed = parseInt(el.value, 10);
+      const v = clamp(Number.isNaN(parsed) ? 0 : parsed, lo, hi);
+      LCH[key] = v; el.value = v;
+      send(`${cmd} ${v}`);
+    });
+  };
+  bindNum('lch-LTO',  'LTO',  'CLTO',  80, 240);
+  bindNum('lch-LTI',  'LTI',  'CLTI', -150, 180);
+  bindNum('lch-LDMS', 'LDMS', 'CLDMS',  0, 250);
+  bindNum('lch-LDPW', 'LDPW', 'CLDPW', 80, 230);
+
+  const leadSel = document.getElementById('lch-LEAD');
+  leadSel.addEventListener('change', () => {
+    const v = clamp(parseInt(leadSel.value, 10) || 0, 0, 2);
+    LCH.LEAD = v;
+    send(`CLEAD ${v}`);
+  });
+}
+
+function renderLaunchControls(){
+  for (let i = 1; i <= 4; i++){
+    const modSel = document.getElementById('mod-M' + i);
+    const sel = document.getElementById('lch-D' + i);
+    const inp = document.getElementById('lch-T' + i);
+    if (modSel && document.activeElement !== modSel) modSel.value = String(MOD['M' + i]);
+    if (sel && document.activeElement !== sel) sel.value = String(LCH['D' + i]);
+    if (inp && document.activeElement !== inp) inp.value = String(LCH['T' + i]);
+  }
+  const fields = [['lch-LTO','LTO'], ['lch-LTI','LTI'], ['lch-LEAD','LEAD'], ['lch-LDMS','LDMS'], ['lch-LDPW','LDPW']];
+  for (const [id, k] of fields){
+    const el = document.getElementById(id);
+    if (el && document.activeElement !== el) el.value = String(LCH[k]);
+  }
+}
+
+/* ================= 构建终点调整控件 (v4.5) ================= */
+function buildEndControls(){
+  const bindNum = (id, key, cmd, lo, hi) => {
+    const el = document.getElementById(id);
+    el.addEventListener('change', () => {
+      const parsed = parseInt(el.value, 10);
+      const v = clamp(Number.isNaN(parsed) ? 0 : parsed, lo, hi);
+      END[key] = v; el.value = v;
+      send(`${cmd} ${v}`);
+    });
+  };
+  bindNum('end-EWMS', 'EWMS', 'CEWMS', 0, 10000);
+  bindNum('end-EAMS', 'EAMS', 'CEAMS', 0, 1000);
+  bindNum('end-EAPW', 'EAPW', 'CEAPW', 0, 255);
+  const wheelSel = document.getElementById('end-EAW');
+  wheelSel.addEventListener('change', () => {
+    const v = (parseInt(wheelSel.value, 10) === 2) ? 2 : 1;
+    END.EAW = v;
+    send(`CEAW ${v}`);
+  });
+}
+
+function renderEndControls(){
+  const fields = [['end-EWMS','EWMS'], ['end-EAMS','EAMS'], ['end-EAPW','EAPW'], ['end-EAW','EAW']];
+  for (const [id, k] of fields){
+    const el = document.getElementById(id);
+    if (el && document.activeElement !== el) el.value = String(END[k]);
+  }
+}
+
+/* ================= 构建常规电机与寻迹调参控件 ================= */
+function buildMotorControls(){
+  const root = document.getElementById('motorSliders');
+  root.innerHTML = '';
+  for (const m of MOTOR_SLIDERS){
+    const row = document.createElement('div');
+    row.className = 'prow';
+    row.innerHTML = `
+      <label>${m.label}</label>
+      <input type="range" id="mr-${m.k}" min="${m.min}" max="${m.max}" step="${m.step}" value="${MOT[m.k]}">
+      <input type="number" id="mn-${m.k}" min="${m.min}" max="${m.max}" step="${m.step}" value="${MOT[m.k]}">
+      <button class="mini" id="mm-${m.k}" title="-${m.nudge}">-</button>
+      <button class="mini" id="mp-${m.k}" title="+${m.nudge}">+</button>
+    `;
+    root.appendChild(row);
+
+    const rEl = row.querySelector('#mr-' + m.k);
+    const nEl = row.querySelector('#mn-' + m.k);
+    const push = (val) => {
+      const parsed = parseInt(val, 10);
+      const v = clamp(Number.isNaN(parsed) ? 0 : parsed, m.min, m.max);
+      MOT[m.k] = v; rEl.value = v; nEl.value = v;
+      send(`${m.cmd} ${v}`);
+    };
+    rEl.addEventListener('input', () => { nEl.value = rEl.value; });
+    rEl.addEventListener('change', () => push(rEl.value));
+    nEl.addEventListener('change', () => push(nEl.value));
+    row.querySelector('#mm-' + m.k).addEventListener('click', () => push(MOT[m.k] - m.nudge));
+    row.querySelector('#mp-' + m.k).addEventListener('click', () => push(MOT[m.k] + m.nudge));
+  }
+}
+
+function renderMotorControls(){
+  for (const m of MOTOR_SLIDERS){
+    const rEl = document.getElementById('mr-' + m.k);
+    const nEl = document.getElementById('mn-' + m.k);
+    if (rEl && document.activeElement !== rEl) rEl.value = MOT[m.k];
+    if (nEl && document.activeElement !== nEl) nEl.value = MOT[m.k];
+  }
+  document.getElementById('chkSwap').checked = MOT.SW === 1;
+  document.getElementById('chkInvL').checked = MOT.IL === 1;
+  document.getElementById('chkInvR').checked = MOT.IR === 1;
+  document.getElementById('chkPol').checked  = MOT.POL === 1;
+}
+
+function buildCfgControls(){
+  const grid = document.getElementById('cfgGrid');
+  grid.innerHTML = '';
+  for (const c of CFG_ITEMS){
+    const box = document.createElement('div');
+    box.className = 'citem';
+    if (c.type === 'select'){
+      const optsHtml = c.opts.map(([v, txt]) => `<option value="${v}">${txt}</option>`).join('');
+      box.innerHTML = `<label>${c.label}</label><select id="cf-${c.k}">${optsHtml}</select>`;
+      const sel = box.querySelector('select');
+      sel.value = String(CFG[c.k]);
+      sel.addEventListener('change', () => {
+        CFG[c.k] = parseInt(sel.value, 10);
+        send(`${c.cmd} ${CFG[c.k]}`);
+      });
+    } else {
+      box.innerHTML = `<label>${c.label}</label><input type="number" id="cf-${c.k}" min="${c.min}" max="${c.max}" step="${c.step}" value="${CFG[c.k]}">`;
+      const inp = box.querySelector('input');
+      inp.addEventListener('change', () => {
+        const parsed = parseInt(inp.value, 10);
+        const v = clamp(Number.isNaN(parsed) ? 0 : parsed, c.min, c.max);
+        CFG[c.k] = v; inp.value = v;
+        send(`${c.cmd} ${v}`);
+      });
+    }
+    grid.appendChild(box);
+  }
+}
+
+function renderCfgControls(){
+  for (const c of CFG_ITEMS){
+    const el = document.getElementById('cf-' + c.k);
+    if (el && document.activeElement !== el) el.value = String(CFG[c.k]);
+  }
+  document.getElementById('chkBuz').checked = CFG.BUZ === 1;
+  document.getElementById('chkTel').checked = CFG.TEL === 1;
+}
+
+/* ================= 按住点动（带 450ms 车端看门狗） ================= */
+let jogTimer = null;
+let jogCmd   = null;
+
+function startJog(cmd, btnEl){
+  stopJog(false);
+  jogCmd = cmd;
+  if (btnEl) btnEl.classList.add('active');
+  send(cmd);
+  jogTimer = setInterval(() => {
+    if (!connected){ stopJog(false); return; }
+    send(cmd, true);
+  }, 150);
+}
+
+function stopJog(sendStop=true){
+  if (jogTimer){ clearInterval(jogTimer); jogTimer = null; }
+  jogCmd = null;
+  document.querySelectorAll('[data-jog]').forEach(b => b.classList.remove('active'));
+  if (sendStop && connected) send('X');
+}
+
+/* ================= 机械臂控制模块 (v5.0 整合自 arm-tester v2.1) ================= */
+function parseArmCfgLine(line){
+  for (const m of ARM_CFG_META){
+    const hit = line.match(new RegExp('\\b' + m.k + '=(\\d+)'));
+    if (hit){
+      m.val = parseInt(hit[1], 10);
+      const rEl = document.getElementById('acfg-r-' + m.k);
+      const nEl = document.getElementById('acfg-n-' + m.k);
+      if (rEl && document.activeElement !== rEl) rEl.value = m.val;
+      if (nEl && document.activeElement !== nEl) nEl.value = m.val;
+    }
+  }
+}
+
+function parseArm180(line){
+  const re = /([SE])=(\d+)\/(\d+)\/([A-Z]+)\/([01])\/(\d+)-(\d+)/g;
+  let m;
+  while ((m = re.exec(line)) !== null){
+    const j = ARM_180.find(x => x.key === m[1]);
+    if (!j) continue;
+    j.cur = parseInt(m[2], 10); j.target = parseInt(m[3], 10);
+    j.state = m[4]; j.auto = (m[5] === '1');
+    j.min = parseInt(m[6], 10); j.max = parseInt(m[7], 10);
+    renderArm180Card(j);
+  }
+}
+
+function parseArm360(line){
+  const re = /([BG])=(\d+)\/(-?\d+)\/([A-Z]+)\/([01])\/(\d+)\/(\d+)/g;
+  let m;
+  while ((m = re.exec(line)) !== null){
+    const j = ARM_360.find(x => x.key === m[1]);
+    if (!j) continue;
+    j.curUs = parseInt(m[2], 10); j.dir = parseInt(m[3], 10);
+    j.state = m[4]; j.auto = (m[5] === '1');
+    j.stopUs = parseInt(m[6], 10); j.speedUs = parseInt(m[7], 10);
+    renderArm360Card(j);
+  }
+}
+
+const armJogTimers = {};
+function startArmJog(key, dir, btnEl){
+  stopArmJog(key, false);
+  if (btnEl) btnEl.classList.add('active');
+  send(`ARUN ${key} ${dir} 350`);
+  armJogTimers[key] = setInterval(() => {
+    if (!connected){ stopArmJog(key, false); return; }
+    send(`ARUN ${key} ${dir} 350`, true);
+  }, 140);
+}
+function stopArmJog(key, sendStop=true){
+  if (armJogTimers[key]){ clearInterval(armJogTimers[key]); delete armJogTimers[key]; }
+  document.querySelectorAll(`[data-arm-jog="${key}"]`).forEach(b => b.classList.remove('active'));
+  if (sendStop && connected) send('H' + key);
+}
+function stopAllArmJogTimers(){
+  Object.keys(armJogTimers).forEach(k => stopArmJog(k, false));
+}
+
+function buildArmCards(){
+  const grid = document.getElementById('jointsGrid');
+  grid.innerHTML = '';
+  grid.appendChild(createArm360Card(ARM_360[0]));
+  grid.appendChild(createArm180Card(ARM_180[0]));
+  grid.appendChild(createArm180Card(ARM_180[1]));
+  grid.appendChild(createArm360Card(ARM_360[1]));
+}
+
+function createArm360Card(j){
+  const card = document.createElement('div');
+  card.className = 'jcard st-OFF';
+  card.id = 'jcard-' + j.key;
+  card.innerHTML = `
+    <div class="jhead">
+      <div class="jkey t360">${j.key}</div>
+      <div><span class="jtitle">${j.name}</span><span class="jport">${j.port} · 360°</span></div>
+      <span class="badge b-OFF" id="jbadge-${j.key}">泄力 OFF</span>
+    </div>
+    <div class="angle-bar">
+      <div class="angle-big" id="jcur-${j.key}">${j.curUs}µs</div>
+      <div class="angle-sub" id="jtgt-${j.key}">中位 ${j.stopUs}µs · 偏移 ±${j.speedUs}µs</div>
+    </div>
+    <div class="jog-row">
+      <button class="jog-btn" data-arm-jog="${j.key}" data-dir="-1">${j.negLabel}</button>
+      <button class="jog-stop" id="jstop-${j.key}">■ 停</button>
+      <button class="jog-btn" data-arm-jog="${j.key}" data-dir="1">${j.posLabel}</button>
+    </div>
+    <div class="nudges n360">
+      <button data-dir="-1" data-ms="300">-300ms</button>
+      <button data-dir="-1" data-ms="120">-120ms</button>
+      <button data-dir="-1" data-ms="50">-50ms</button>
+      <button data-dir="1"  data-ms="50">+50ms</button>
+      <button data-dir="1"  data-ms="120">+120ms</button>
+      <button data-dir="1"  data-ms="300">+300ms</button>
+    </div>
+    <div class="slider-wrap">
+      <input type="range" class="p360" id="jspd-r-${j.key}" min="20" max="400" step="10" value="${j.speedUs}">
+      <div class="slider-scale"><span>20µs(慢)</span><span id="jspd-v-${j.key}">当前 ±${j.speedUs}µs</span><span>400µs(快)</span></div>
+    </div>
+    <div class="lim-row">
+      <span>停转零点</span>
+      <button class="btn sm" id="jstopm-${j.key}">-5</button>
+      <input type="number" id="jstopus-${j.key}" min="1350" max="1650" step="5" value="${j.stopUs}">
+      <button class="btn sm" id="jstopp-${j.key}">+5</button>
+      <button class="btn sm" id="jstop1500-${j.key}">1500</button>
+    </div>
+    <div class="jfoot">
+      <label class="chk"><input type="checkbox" id="jauto-${j.key}" ${j.auto ? 'checked' : ''}> 停转后自动泄力</label>
+      <button class="btn sm" id="jdet-${j.key}">泄力</button>
+    </div>
+  `;
+  card.querySelectorAll('.jog-btn').forEach(btn => {
+    const dir = parseInt(btn.dataset.dir, 10);
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      btn.setPointerCapture(e.pointerId);
+      startArmJog(j.key, dir, btn);
+    });
+    const endFn = () => { if (armJogTimers[j.key]) stopArmJog(j.key, true); };
+    btn.addEventListener('pointerup', endFn);
+    btn.addEventListener('pointercancel', endFn);
+    btn.addEventListener('lostpointercapture', endFn);
+  });
+  card.querySelector('#jstop-' + j.key).addEventListener('click', () => stopArmJog(j.key, true));
+  card.querySelectorAll('.nudges button').forEach(btn => {
+    btn.addEventListener('click', () => send(`ARUN ${j.key} ${btn.dataset.dir} ${btn.dataset.ms}`));
+  });
+  const spdR = card.querySelector('#jspd-r-' + j.key);
+  const spdV = card.querySelector('#jspd-v-' + j.key);
+  const stopIn = card.querySelector('#jstopus-' + j.key);
+  const push360 = () => {
+    const sUs = clamp(parseInt(stopIn.value, 10) || 1500, 1350, 1650);
+    const vUs = clamp(parseInt(spdR.value, 10) || 100, 20, 500);
+    stopIn.value = sUs; spdR.value = vUs; spdV.textContent = `当前 ±${vUs}µs`;
+    send(`C360 ${j.key} ${sUs} ${vUs}`);
+  };
+  spdR.addEventListener('input', () => { spdV.textContent = `当前 ±${spdR.value}µs`; });
+  spdR.addEventListener('change', push360);
+  stopIn.addEventListener('change', push360);
+  card.querySelector('#jstopm-' + j.key).addEventListener('click', () => { stopIn.value = clamp((parseInt(stopIn.value, 10) || 1500) - 5, 1350, 1650); push360(); });
+  card.querySelector('#jstopp-' + j.key).addEventListener('click', () => { stopIn.value = clamp((parseInt(stopIn.value, 10) || 1500) + 5, 1350, 1650); push360(); });
+  card.querySelector('#jstop1500-' + j.key).addEventListener('click', () => { stopIn.value = 1500; push360(); });
+  card.querySelector('#jauto-' + j.key).addEventListener('change', e => send(`CAUTO ${j.key} ${e.target.checked ? 1 : 0}`));
+  card.querySelector('#jdet-' + j.key).addEventListener('click', () => { stopArmJog(j.key, false); send('D' + j.key); });
+  return card;
+}
+
+function renderArm360Card(j){
+  document.getElementById('jcard-' + j.key).className = 'jcard st-' + j.state;
+  const badge = document.getElementById('jbadge-' + j.key);
+  badge.className = 'badge b-' + j.state;
+  badge.textContent = ARM_ST_LABELS[j.state] || j.state;
+  const dirTxt = j.dir > 0 ? '正转' : (j.dir < 0 ? '反转' : '停止');
+  document.getElementById('jcur-' + j.key).textContent = `${j.curUs}µs`;
+  document.getElementById('jtgt-' + j.key).textContent = `${dirTxt} · 中位 ${j.stopUs}µs · 偏移 ±${j.speedUs}µs`;
+  const spdR = document.getElementById('jspd-r-' + j.key);
+  if (document.activeElement !== spdR) spdR.value = j.speedUs;
+  document.getElementById('jspd-v-' + j.key).textContent = `当前 ±${j.speedUs}µs`;
+  const stopIn = document.getElementById('jstopus-' + j.key);
+  if (document.activeElement !== stopIn) stopIn.value = j.stopUs;
+  document.getElementById('jauto-' + j.key).checked = j.auto;
+}
+
+function createArm180Card(j){
+  const card = document.createElement('div');
+  card.className = 'jcard st-OFF';
+  card.id = 'jcard-' + j.key;
+  card.innerHTML = `
+    <div class="jhead">
+      <div class="jkey">${j.key}</div>
+      <div><span class="jtitle">${j.name}</span><span class="jport">${j.port} · 180°</span></div>
+      <span class="badge b-OFF" id="jbadge-${j.key}">泄力 OFF</span>
+    </div>
+    <div class="angle-bar">
+      <div class="angle-big" id="jcur-${j.key}">${j.cur}°</div>
+      <div class="angle-sub" id="jtgt-${j.key}">目标 ${j.target}°</div>
+      <div class="angle-go">
+        <input type="number" id="jin-${j.key}" min="0" max="180" value="${j.target}">
+        <button class="btn sm acc" id="jgo-${j.key}">转到</button>
+      </div>
+    </div>
+    <div class="slider-wrap">
+      <input type="range" id="jsld-${j.key}" min="${j.min}" max="${j.max}" value="${j.target}">
+      <div class="slider-scale"><span id="jsmin-${j.key}">${j.min}°</span><span>松手发送（带过冲）</span><span id="jsmax-${j.key}">${j.max}°</span></div>
+    </div>
+    <div class="nudges">
+      <button data-d="-15">-15°</button><button data-d="-5">-5°</button><button data-d="-1">-1°</button>
+      <button data-d="+1">+1°</button><button data-d="+5">+5°</button><button data-d="+15">+15°</button>
+    </div>
+    <div class="lim-row">
+      <span>限位</span>
+      <input type="number" id="jmin-${j.key}" min="0" max="180" value="${j.min}"><span>~</span>
+      <input type="number" id="jmax-${j.key}" min="0" max="180" value="${j.max}">
+      <button class="btn sm" id="jsetmin-${j.key}">设下限</button>
+      <button class="btn sm" id="jsetmax-${j.key}">设上限</button>
+    </div>
+    <div class="jfoot">
+      <label class="chk"><input type="checkbox" id="jauto-${j.key}" ${j.auto ? 'checked' : ''}> 到位自动泄力</label>
+      <button class="btn sm blue" id="jkick-${j.key}">试推 Kick</button>
+      <button class="btn sm" id="jdet-${j.key}">泄力</button>
+    </div>
+  `;
+  const sld = card.querySelector('#jsld-' + j.key);
+  const inp = card.querySelector('#jin-' + j.key);
+  sld.addEventListener('input', () => { inp.value = sld.value; });
+  sld.addEventListener('change', () => send(`A${j.key} ${sld.value}`));
+  const goFn = () => {
+    const v = clamp(parseInt(inp.value, 10), j.min, j.max);
+    if (!Number.isNaN(v)){ inp.value = v; sld.value = v; send(`A${j.key} ${v}`); }
+  };
+  card.querySelector('#jgo-' + j.key).addEventListener('click', goFn);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); goFn(); } });
+  card.querySelectorAll('.nudges button').forEach(btn => btn.addEventListener('click', () => send('J' + j.key + btn.dataset.d)));
+  const minEl = card.querySelector('#jmin-' + j.key);
+  const maxEl = card.querySelector('#jmax-' + j.key);
+  const pushLim = () => {
+    let lo = clamp(parseInt(minEl.value, 10) || 0, 0, 180);
+    let hi = clamp(parseInt(maxEl.value, 10) || 180, 0, 180);
+    if (lo > hi) [lo, hi] = [hi, lo];
+    minEl.value = lo; maxEl.value = hi;
+    send(`CLIM ${j.key} ${lo} ${hi}`);
+  };
+  minEl.addEventListener('change', pushLim);
+  maxEl.addEventListener('change', pushLim);
+  card.querySelector('#jsetmin-' + j.key).addEventListener('click', () => { minEl.value = j.cur; pushLim(); });
+  card.querySelector('#jsetmax-' + j.key).addEventListener('click', () => { maxEl.value = j.cur; pushLim(); });
+  card.querySelector('#jauto-' + j.key).addEventListener('change', e => send(`CAUTO ${j.key} ${e.target.checked ? 1 : 0}`));
+  card.querySelector('#jkick-' + j.key).addEventListener('click', () => send('K' + j.key));
+  card.querySelector('#jdet-' + j.key).addEventListener('click', () => send('D' + j.key));
+  return card;
+}
+
+function renderArm180Card(j){
+  document.getElementById('jcard-' + j.key).className = 'jcard st-' + j.state;
+  const badge = document.getElementById('jbadge-' + j.key);
+  badge.className = 'badge b-' + j.state;
+  badge.textContent = ARM_ST_LABELS[j.state] || j.state;
+  document.getElementById('jcur-' + j.key).textContent = j.cur + '°';
+  document.getElementById('jtgt-' + j.key).textContent = (j.cur !== j.target) ? `目标 ${j.target}°` : `限位 ${j.min}~${j.max}°`;
+  const sld = document.getElementById('jsld-' + j.key);
+  const inp = document.getElementById('jin-' + j.key);
+  sld.min = j.min; sld.max = j.max;
+  document.getElementById('jsmin-' + j.key).textContent = j.min + '°';
+  document.getElementById('jsmax-' + j.key).textContent = j.max + '°';
+  if (document.activeElement !== sld) sld.value = j.target;
+  if (document.activeElement !== inp) inp.value = j.target;
+  const minEl = document.getElementById('jmin-' + j.key);
+  const maxEl = document.getElementById('jmax-' + j.key);
+  if (document.activeElement !== minEl) minEl.value = j.min;
+  if (document.activeElement !== maxEl) maxEl.value = j.max;
+  document.getElementById('jauto-' + j.key).checked = j.auto;
+}
+
+function buildArmCfgPanel(){
+  const box = document.getElementById('armCfgRows');
+  box.innerHTML = '';
+  for (const m of ARM_CFG_META){
+    const row = document.createElement('div');
+    row.className = 'arm-prow';
+    row.innerHTML = `
+      <label>${m.label}</label>
+      <input type="range" id="acfg-r-${m.k}" min="${m.min}" max="${m.max}" step="${m.step}" value="${m.val}">
+      <input type="number" id="acfg-n-${m.k}" min="${m.min}" max="${m.max}" step="${m.step}" value="${m.val}">
+    `;
+    box.appendChild(row);
+    const rEl = row.querySelector('#acfg-r-' + m.k);
+    const nEl = row.querySelector('#acfg-n-' + m.k);
+    rEl.addEventListener('input', () => { nEl.value = rEl.value; });
+    rEl.addEventListener('change', () => { m.val = parseInt(rEl.value, 10); send(`${m.cmd} ${m.val}`); });
+    nEl.addEventListener('change', () => {
+      m.val = clamp(parseInt(nEl.value, 10) || 0, m.min, m.max);
+      nEl.value = m.val; rEl.value = m.val;
+      send(`${m.cmd} ${m.val}`);
+    });
+  }
+}
+
+async function applyArmPreset(step, ms, ovr, hold, dly, label){
+  log('应用 180° 机械臂预设：' + label, 'arm-c');
+  for (const c of [`CSTEP ${step}`, `CMS ${ms}`, `COVR ${ovr}`, `CHOLD ${hold}`, `CDELAY ${dly}`]){
+    await send(c);
+    await new Promise(r => setTimeout(r, 40));
+  }
+}
+
+let armSlots = (() => {
+  try{ const raw = localStorage.getItem(ARM_STORAGE_KEY); if (raw) return JSON.parse(raw); }catch(_){}
+  return [null, null, null, null];
+})();
+function renderArmSlots(){
+  const box = document.getElementById('armSlotList');
+  box.innerHTML = '';
+  ARM_SLOT_NAMES.forEach((name, idx) => {
+    const s = armSlots[idx];
+    const row = document.createElement('div');
+    row.className = 'slot';
+    row.innerHTML = `
+      <div><div class="slot-name">${name}</div><div class="slot-val">${s ? `S=${s[0]}°  E=${s[1]}°` : '未保存'}</div></div>
+      <button class="btn sm" data-act="save">存当前</button>
+      <button class="btn sm acc" data-act="run" ${s ? '' : 'disabled style="opacity:.4;cursor:not-allowed"'}>执行</button>
+    `;
+    row.querySelector('[data-act="save"]').addEventListener('click', () => {
+      armSlots[idx] = [ARM_180[0].target, ARM_180[1].target];
+      try{ localStorage.setItem(ARM_STORAGE_KEY, JSON.stringify(armSlots)); }catch(_){}
+      renderArmSlots();
+      log(`已保存 ${name}: S=${armSlots[idx][0]}°, E=${armSlots[idx][1]}°`, 'arm-c');
+    });
+    row.querySelector('[data-act="run"]').addEventListener('click', () => {
+      if (!armSlots[idx]) return;
+      send(`SE ${armSlots[idx][0]},${armSlots[idx][1]}`);
+    });
+    box.appendChild(row);
+  });
+}
+
+function copyArmCalibrationReport(){
+  const cfgStr = ARM_CFG_META.map(m => `${m.k}=${m.val}`).join(', ');
+  const l180 = ARM_180.map(j => `- ${j.key} (${j.name}, ${j.port}, 180°): 当前=${j.target}°, 限位=[${j.min}, ${j.max}], 自动泄力=${j.auto ? '开' : '关'}`).join('\n');
+  const l360 = ARM_360.map(j => `- ${j.key} (${j.name}, ${j.port}, 360°): stopUs=${j.stopUs}, speedUs=${j.speedUs}, 自动泄力=${j.auto ? '开' : '关'}`).join('\n');
+  const sl = ARM_SLOT_NAMES.map((n, i) => armSlots[i] ? `- ${n}: S=${armSlots[i][0]}°, E=${armSlots[i][1]}°` : null).filter(Boolean).join('\n') || '- (暂无已保存姿态)';
+  const rep = ['=== HEU_car 机械臂标定快照 (v5.0) ===', '180°策略: ' + cfgStr, '180°轴:', l180, '360°轴:', l360, '已存姿态:', sl].join('\n');
+  navigator.clipboard.writeText(rep).then(() => log('机械臂标定报告已复制到剪贴板！', 'arm-c')).catch(() => log(rep, 'arm-c'));
+}
+
+function setActiveTab(tab){
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.getElementById('trackSection').classList.toggle('view-hidden', tab === 'arm');
+  document.getElementById('armSection').classList.toggle('view-hidden', tab === 'track');
+}
+
+/* ================= 绑定事件 ================= */
+document.getElementById('pill').addEventListener('click', () => {
+  if (!connected) connect(); else send('Q');
+});
+document.getElementById('syncBtn').addEventListener('click', () => send('Q'));
+document.getElementById('estopBtn').addEventListener('click', () => { stopJog(false); stopAllArmJogTimers(); send('X'); });
+document.getElementById('armStopTopBtn').addEventListener('click', () => { stopAllArmJogTimers(); send('AX'); });
+document.getElementById('btnStopPad').addEventListener('click', () => { stopJog(false); send('X'); });
+document.getElementById('btnContTop').addEventListener('click', () => send('CONT'));
+document.getElementById('btnContMain').addEventListener('click', () => send('CONT'));
+document.getElementById('saveBtn').addEventListener('click', () => send('W'));
+document.getElementById('saveBtn2').addEventListener('click', () => send('W'));
+document.getElementById('defBtn').addEventListener('click', () => {
+  if (confirm('确认恢复全部 v5.0 默认参数并清除 EEPROM 存档？')) send('DEF');
+});
+document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', () => setActiveTab(b.dataset.tab)));
+document.getElementById('armMidBtn').addEventListener('click', () => { stopAllArmJogTimers(); send('AM'); });
+document.getElementById('armDetachBtn').addEventListener('click', () => { stopAllArmJogTimers(); send('AX'); });
+document.getElementById('armCopyCalBtn').addEventListener('click', copyArmCalibrationReport);
+document.getElementById('armPresetRec').addEventListener('click', () => applyArmPreset(5, 45, 5, 120, 450, '推荐抗卡顿'));
+document.getElementById('armPresetStrong').addEventListener('click', () => applyArmPreset(8, 50, 8, 160, 400, '强力破静摩'));
+document.getElementById('armPresetLegacy').addEventListener('click', () => applyArmPreset(1, 15, 0, 100, 450, '1°慢爬对照'));
+
+document.getElementById('btnS1').addEventListener('click', () => { stopJog(false); send('S1'); });
+document.getElementById('btnGo').addEventListener('click', () => { stopJog(false); send('GO'); });
+document.getElementById('btnRun').addEventListener('click', () => {
+  stopJog(false);
+  const ms = clamp(parseInt(document.getElementById('runMsIn').value, 10) || 2000, 200, 5000);
+  document.getElementById('runMsIn').value = ms;
+  send('RUN ' + ms);
+});
+document.getElementById('btnTestLead').addEventListener('click', () => {
+  stopJog(false);
+  send('RUN 1500');
+});
+
+document.getElementById('btnTurnAllOff').addEventListener('click', async () => {
+  for (let i = 1; i <= 4; i++){
+    LCH['T' + i] = 0;
+    await send(`CSTT ${i} 0`);
+  }
+  renderLaunchControls();
+});
+
+document.getElementById('btnModeAllAuto').addEventListener('click', () => {
+  for (let i = 1; i <= 4; i++) MOD['M' + i] = 0;
+  MOD.MD = 0;
+  renderLaunchControls();
+  send('CSTMA 0');
+});
+
+document.getElementById('btnModeAllManual').addEventListener('click', () => {
+  for (let i = 1; i <= 4; i++) MOD['M' + i] = 1;
+  MOD.MD = 1;
+  renderLaunchControls();
+  send('CSTMA 1');
+});
+
+document.getElementById('btnTurnPreset').addEventListener('click', async () => {
+  const dirs = [-1, 1, -1, 1];
+  const ms   = [0, 200, 0, 250];
+  LCH.LTO = 185; LCH.LTI = 60;
+  await send('CLTO 185');
+  await send('CLTI 60');
+  for (let i = 1; i <= 4; i++){
+    LCH['D' + i] = dirs[i - 1];
+    LCH['T' + i] = ms[i - 1];
+    await send(`CSTD ${i} ${dirs[i - 1]}`);
+    await send(`CSTT ${i} ${ms[i - 1]}`);
+  }
+  renderLaunchControls();
+});
+
+document.getElementById('btnEndOff').addEventListener('click', () => {
+  END.EAMS = 0;
+  renderEndControls();
+  send('CEAMS 0');
+});
+
+document.getElementById('btnTestEnd').addEventListener('click', () => {
+  stopJog(false);
+  send('TESTEND');
+});
+
+document.getElementById('btnRecStart').addEventListener('click', startRecording);
+document.getElementById('btnRecStop').addEventListener('click', stopRecording);
+document.getElementById('btnRecMark').addEventListener('click', addRecMark);
+document.getElementById('btnRecExport').addEventListener('click', exportRecording);
+document.getElementById('btnRecCopy').addEventListener('click', copyRecording);
+
+document.querySelectorAll('[data-jog]').forEach(btn => {
+  const cmd = btn.dataset.jog;
+  btn.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    btn.setPointerCapture(e.pointerId);
+    startJog(cmd, btn);
+  });
+  const end = () => { if (jogCmd === cmd) stopJog(true); };
+  btn.addEventListener('pointerup', end);
+  btn.addEventListener('pointercancel', end);
+  btn.addEventListener('lostpointercapture', end);
+});
+
+document.getElementById('chkSwap').addEventListener('change', e => send('CSWAP ' + (e.target.checked ? 1 : 0)));
+document.getElementById('chkInvL').addEventListener('change', e => send('CINV L ' + (e.target.checked ? 1 : 0)));
+document.getElementById('chkInvR').addEventListener('change', e => send('CINV R ' + (e.target.checked ? 1 : 0)));
+document.getElementById('chkPol').addEventListener('change',  e => send('CPOL ' + (e.target.checked ? 1 : 0)));
+document.getElementById('chkBuz').addEventListener('change',  e => send('CBUZ ' + (e.target.checked ? 1 : 0)));
+document.getElementById('chkTel').addEventListener('change',  e => send('CTEL ' + (e.target.checked ? 1 : 0)));
+
+document.getElementById('copyBtn').addEventListener('click', async () => {
+  const modeTxt = (m) => m ? '手动' : '自动';
+  const report = [
+    '=== HEU_car 寻迹与起步补偿参数报告 (v5.0) ===',
+    `电机偏置: GL=${MOT.GL}, GR=${MOT.GR}, TL=${MOT.TL}, TR=${MOT.TR}, MIN=${MOT.MIN}`,
+    `硬件映射: SW=${MOT.SW}, IL=${MOT.IL}, IR=${MOT.IR}, 黑线LOW=${MOT.POL}`,
+    `停点模式: P1=${modeTxt(MOD.M1)}, P2=${modeTxt(MOD.M2)}, P3=${modeTxt(MOD.M3)}, P4=${modeTxt(MOD.M4)} (第5点固定终点调整)`,
+    `方案1停点预调: P1=${dirText(LCH.D1)}/${LCH.T1}ms, P2=${dirText(LCH.D2)}/${LCH.T2}ms, P3=${dirText(LCH.D3)}/${LCH.T3}ms, P4=${dirText(LCH.D4)}/${LCH.T4}ms, LTO=${LCH.LTO}, LTI=${LCH.LTI}`,
+    `方案2单轮抢跑: LEAD=${LCH.LEAD}(0关/1左/2右), LDMS=${LCH.LDMS}ms, LDPW=${LCH.LDPW}`,
+    `温和分档: SPD=${CFG.SPD}, 1100/0011=${CFG.S1O}/${CFG.S1I}, 1000/0001=${CFG.S2O}/${CFG.S2I}`,
+    `窗口滤波: DT=${CFG.DT}ms, HIT=${CFG.HIT}帧, WMOD=${CFG.WMOD}, KICK=${CFG.KICK}/${CFG.KMS}ms`,
+    `停点离点: TGT=${CFG.TGT}, WMS=${CFG.WMS}ms, PMS=${CFG.PMS}ms, MINP=${CFG.MINP}, CFMS=${CFG.CFMS}ms, LVMS=${CFG.LVMS}ms, LOST=${CFG.LOST}ms`,
+    `终点调整: EWMS=${END.EWMS}ms, EAMS=${END.EAMS}ms, EAPW=${END.EAPW}, EAW=${END.EAW}(1左/2右)`
+  ].join('\n');
+  try{
+    await navigator.clipboard.writeText(report);
+    log('已复制 v5.0 完整参数报告到剪贴板', 'ok');
+  }catch(_){
+    log(report, 'ok');
+  }
+});
+
+document.getElementById('cmdForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const inp = document.getElementById('cmdInput');
+  if (inp.value.trim()){ send(inp.value); inp.value = ''; }
+});
+document.getElementById('clearLogBtn').addEventListener('click', () => { logEl.innerHTML = ''; });
+document.getElementById('disconnectBtn').addEventListener('click', disconnect);
+
+// 窗口失焦时强制停止所有按住点动（底盘 + 机械臂），防切窗卡键
+window.addEventListener('blur', () => {
+  if (jogTimer) stopJog(true);
+  Object.keys(armJogTimers).forEach(k => stopArmJog(k, true));
+});
+
+// 全局快捷键：Space / Esc 全车急停（底盘 + 机械臂全轴泄力）
+window.addEventListener('keydown', e => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
+  if (e.code === 'Space' || e.code === 'Escape'){
+    e.preventDefault();
+    stopJog(false);
+    stopAllArmJogTimers();
+    send('X');
+  }
+});
+
+/* ================= 初始化 ================= */
+buildMotorControls();
+buildCfgControls();
+buildLaunchControls();
+buildEndControls();
+buildArmCards();
+buildArmCfgPanel();
+renderMotorControls();
+renderCfgControls();
+renderLaunchControls();
+renderEndControls();
+renderArmSlots();
+renderTelemetry();
+updateRecUi();
+log('v5.0 综合控制台已就绪：固化 v4.5 实测参数，集成 4 轴混合舵机调试台与停点「自动 / 手动等继续」双模式。', 'ok');
+</script>
+</body>
+</html>
