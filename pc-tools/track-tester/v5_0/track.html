@@ -11,6 +11,136 @@
     --cyan:#38bdf8; --red:#ff5e6c; --amber:#f5b942; --purple:#b388ff;
   }
   *{box-sizing:border-box}
+  /* 白天主题：保留高对比度，方便 16:9 平板操作 */
+  [data-theme="light"]{
+    --bg:#eef3f8; --card:#ffffff; --sub:#f4f7fb; --line:#cbd5e1;
+    --text:#172033; --dim:#526176; --acc:#079669; --blue:#1769aa;
+    --cyan:#087ea4; --red:#c92a3a; --amber:#a46100; --purple:#7044b5;
+  }
+  [data-theme="light"] header{background:rgba(238,243,248,.95)}
+  [data-theme="light"] .btn{background:#f8fafc}
+  [data-theme="light"] .btn:hover,[data-theme="light"] .tab-btn:hover{background:#e7edf5}
+  [data-theme="light"] .jcard,[data-theme="light"] .card{box-shadow:0 2px 10px rgba(30,55,80,.06)}
+  [data-theme="light"] .slider-wrap input[type=range]{background:#b9c7d8}
+  [data-theme="light"] .jog-btn{background:#f1edfb;color:#503782}
+  [data-theme="light"] .jog-btn:hover{background:#e5dcf8}
+  [data-theme="light"] .jog-stop{background:#fff0f1}
+  [data-theme="light"] .nudges button{background:#f1f5f9}
+  [data-theme="light"] .sensor-stage{background:linear-gradient(180deg,#e7edf4 0%,#f6f9fc 100%)}
+  [data-theme="light"] .track-ruler{background:#fff}
+  [data-theme="light"] .track-line-sim{background:#263241}
+  [data-theme="light"] .track-line-sim.bar{background:#1d2733}
+  [data-theme="light"] input:not([type="range"]),
+  [data-theme="light"] select,
+  [data-theme="light"] textarea{
+    background:#ffffff!important; color:var(--text)!important; border-color:#b8c6d8!important;
+    color-scheme:light;
+  }
+  [data-theme="light"] input[type="checkbox"]{accent-color:var(--acc)}
+  [data-theme="light"] code,[data-theme="light"] .meta-row code{background:#e8eef5;color:#172033}
+  [data-theme="light"] .pwm-track{background:#d5deea}
+  [data-theme="light"] .pad button{background:#f8fafc;color:var(--text)}
+  /* 白天主题的控件统一使用浅底与高对比文字，彩色按钮保留功能语义 */
+  [data-theme="light"] .tab-bar,[data-theme="light"] .status-bar,
+  [data-theme="light"] .mini-stat,[data-theme="light"] .pill,
+  [data-theme="light"] .rec-badge{background:#ffffff;color:#314158}
+  [data-theme="light"] .tab-btn{background:#f7f9fc;color:#334155;border-color:#c9d5e4}
+  [data-theme="light"] .tab-btn.active{background:#0a9b70;border-color:#0a9b70;color:#ffffff}
+  [data-theme="light"] .btn{background:#ffffff;color:#26364d;border-color:#c8d4e3}
+  [data-theme="light"] .btn:hover{background:#edf3f9}
+  [data-theme="light"] .btn.acc,[data-theme="light"] .arm-presets button.rec{background:#087f5b;border-color:#087f5b;color:#ffffff}
+  [data-theme="light"] .btn.acc:hover{background:#066b4d}
+  [data-theme="light"] .btn.blue{background:#123f63;border-color:#123f63;color:#eaf5ff}
+  [data-theme="light"] .btn.blue:hover{background:#0d3150}
+  [data-theme="light"] .btn.amber{background:#8a5a00;border-color:#8a5a00;color:#ffffff}
+  [data-theme="light"] .btn.amber:hover{background:#704900}
+  [data-theme="light"] .btn.estop{background:#a92838;border-color:#a92838;color:#ffffff}
+  [data-theme="light"] .btn.estop:hover{background:#8e2030}
+  [data-theme="light"] .arm-presets button{background:#f4f7fb;color:#26364d;border-color:#c8d4e3}
+  [data-theme="light"] .arm-presets button:hover{background:#e7eef6}
+  [data-theme="light"] .jog-btn{background:#f1edfb;color:#4d347b;border-color:#8a6bc1}
+  [data-theme="light"] .jog-btn:hover{background:#e5dcf8}
+  [data-theme="light"] .jog-stop{background:#fff1f2;color:#a32232;border-color:#d47b86}
+  [data-theme="light"] .nudges button{background:#f4f7fb;color:#26364d;border-color:#c8d4e3}
+  [data-theme="light"] .nudges button:hover{background:#e7eef6}
+  [data-theme="light"] .jkey{background:#e9f0f7;color:#087f5b;border-color:#b8c9dc}
+  [data-theme="light"] .jkey.t360{background:#f0eafd;color:#7044b5;border-color:#b9a4dc}
+  [data-theme="light"] .badge{background:#eef2f6;color:#526176;border-color:#cbd5e1}
+  [data-theme="light"] .b-MOVE{background:#e7f3ff;color:#1769aa;border-color:#9ac8ee}
+  [data-theme="light"] .b-HOLD{background:#e4f7ef;color:#087f5b;border-color:#91d2b8}
+  [data-theme="light"] .b-RUN{background:#f0eafd;color:#7044b5;border-color:#b9a4dc}
+  [data-theme="light"] .lim-row{border-top-color:#cbd5e1}
+  [data-theme="light"] .arm-prow input[type="range"]{background:#c4d0de}
+  [data-theme="light"] .slot{background:#f7f9fc;border-color:#c8d4e3}
+  [data-theme="light"] .hint{background:#f7f9fc;border-color:#cbd8e6;color:#526176}
+  [data-theme="light"] .jhint{background:#fff8e8;border-color:#efc978;color:#8a5a00}
+  [data-theme="light"] .st-IDLE{background:#eef2f6;color:#526176;border-color:#cbd5e1}
+  [data-theme="light"] .st-WAIT,[data-theme="light"] .st-ENDW{background:#fff5dd;color:#8a5a00;border-color:#efc978}
+  [data-theme="light"] .st-TRACK,[data-theme="light"] .st-DONE{background:#e4f7ef;color:#087f5b;border-color:#91d2b8}
+  [data-theme="light"] .st-PAUSE,[data-theme="light"] .st-ENDA{background:#e7f3ff;color:#1769aa;border-color:#9ac8ee}
+  [data-theme="light"] .st-HOLD{background:#fff5dd;color:#8a5a00;border-color:#efc978}
+  [data-theme="light"] .st-LEAVE{background:#f0eafd;color:#7044b5;border-color:#b9a4dc}
+  [data-theme="light"] .st-MANUAL{background:#fff0f4;color:#a32262;border-color:#e8a4bd}
+  [data-theme="light"] .pcard{background:#f7f9fc;border-color:#c8d4e3}
+  [data-theme="light"] .pcard.black{background:#e4f7ef;border-color:#91d2b8}
+  [data-theme="light"] .sp-row{background:#f1f5f9;border-color:#c8d4e3}
+  [data-theme="light"] .sp-row .sp-name{color:#24364d}
+  [data-theme="light"] .sp-row select,[data-theme="light"] .sp-row input{background:#ffffff;color:#24364d;border-color:#b8c8da}
+  [data-theme="light"] .sp-row .btn.acc{background:#087f5b;color:#ffffff;border-color:#087f5b}
+  [data-theme="light"] #log{background:#f7f9fc;color:#334155;border-color:#c8d4e3}
+  [data-theme="light"] #log .t{color:#8090a3}
+  [data-theme="light"] .rx{color:#526176}
+  [data-theme="light"] .mini{background:#f4f7fb;color:#26364d;border-color:#c8d4e3}
+  [data-theme="light"] .stop-dot{background:#eef3f8;color:#334155;border-color:#9fb0c4}
+  [data-theme="light"] .stop-dot.hit{background:#35c995;color:#063b29;border-color:#0a9b70}
+  [data-theme="light"] .stop-dot.now{background:#f5c45b;color:#4b3200;border-color:#c58b12}
+  [data-theme="light"] .probe{background:#e5ebf2;color:#3e5067;border-color:#8da1b7}
+  [data-theme="light"] .prow input[type="range"]{background:#b9c7d8}
+  [data-theme="light"] .mini{background:#f4f7fb!important;color:#26364d!important;border-color:#b8c8da!important}
+  .jhint{display:flex;align-items:center;gap:6px;min-height:28px;padding:5px 8px;border-radius:7px;background:rgba(245,185,66,.12);border:1px solid rgba(245,185,66,.45);color:var(--amber);font-size:12px;font-weight:600;line-height:1.35}
+  .jhint strong{font-size:13px}
+  .mobile-only{display:none!important}
+  .mobile-arm-toggle{display:none}
+  @media(max-width:700px){
+    body{font-size:13px}
+    header{padding:8px 10px;gap:6px}
+    header h1{font-size:13px}
+    header h1 span{display:none}
+    header #armStopTopBtn,header #saveBtn,header #syncBtn{display:none}
+    header .btn.estop{height:30px;padding:0 9px;font-size:11px}
+    header #themeBtn{height:30px;padding:0 8px;font-size:11px}
+    header .pill{height:30px;padding:0 8px;font-size:11px}
+    main{padding:8px 8px 18px;gap:8px}
+    .tab-bar{padding:6px;gap:5px}
+    .tab-btn{height:30px;padding:0 8px;font-size:11px}
+    .mini-stat{display:none}
+    #btnContTop{height:30px;padding:0 8px;font-size:11px}
+    #trackSection .layout{display:block}
+    #trackSection .layout>.col{gap:8px}
+    #trackSection .layout>.col>.card:not(:first-child){display:none}
+    #trackSection .sensor-stage{min-height:108px}
+    #trackSection .status-bar{grid-template-columns:1fr auto;gap:6px}
+    #trackSection .status-bar>div:nth-child(2){grid-column:1/-1;grid-row:2}
+    #trackSection .pwm-grid,#trackSection .probe-cards{display:none}
+    #trackSection .mobile-only{display:flex!important}
+    .arm-layout{display:block}
+    .joints-grid{grid-template-columns:1fr;gap:8px}
+    .jcard{padding:10px;gap:7px}
+    .jtitle{font-size:12px}
+    .jport{font-size:10px}
+    .jhint{font-size:11px;min-height:25px}
+    .mobile-arm-toggle{display:flex;width:100%;margin-bottom:8px;height:34px}
+    #armSection.mobile-arm-expanded .advanced-arm{display:block}
+    #armSection.mobile-arm-expanded .arm-side{display:flex}
+    #armSection:not(.mobile-arm-expanded) .advanced-arm,
+    #armSection:not(.mobile-arm-expanded) .arm-side{display:none}
+    .jcard .advanced-arm{display:none}
+    .jog-row{grid-template-columns:1fr 50px 1fr}
+    .jog-btn,.jog-stop{height:42px;font-size:12px}
+    .angle-big{font-size:20px}
+    .card{padding:10px;border-radius:10px}
+    #armSection .hint{font-size:11px}
+  }
   body{
     margin:0; background:var(--bg); color:var(--text);
     font:13.5px/1.5 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;
@@ -480,6 +610,7 @@
   <button class="btn amber" id="armStopTopBtn" title="仅机械臂停转并泄力，不影响底盘停点等待状态">🦾 臂泄力 (AX)</button>
   <button class="btn acc" id="saveBtn" title="将全部底盘、停点模式与寻迹参数写入 EEPROM">💾 存盘 (W)</button>
   <button class="btn" id="syncBtn" title="读取车端当前全部参数与机械臂状态">↻ 同步</button>
+  <button class="btn" id="themeBtn" title="切换白天 / 黑夜显示">☀️ 白天</button>
   <div class="pill" id="pill"><i class="dot"></i><span id="pillText">点击连接串口</span></div>
 </header>
 
@@ -737,6 +868,7 @@
 
   <!-- ★ v5.0 整合：机械臂混合舵机调试面板（2×180° + 2×360°，从 arm-tester v2.1 移植）-->
   <div id="armSection" class="view-hidden">
+    <button class="btn blue mobile-arm-toggle" id="mobileArmToggle">⚙ 展开机械臂高级界面</button>
     <div class="arm-layout">
       <div class="joints-grid" id="jointsGrid"></div>
       <div class="arm-side">
@@ -760,6 +892,7 @@
             <button class="btn amber" id="armDetachBtn" style="flex:1">仅臂泄力 (AX)</button>
           </div>
           <button class="btn blue" id="armCopyCalBtn" style="width:100%">📋 复制机械臂标定报告</button>
+          <button class="btn" id="armClearSlotsBtn" style="width:100%;margin-top:6px">🧹 清空已保存姿态</button>
           <div class="slot-list" id="armSlotList"></div>
           <div class="hint">
             在「手动停点 HOLD」期间可安全操作四轴机械臂执行抓取，动作完成后点顶部<b>「▶ 继续寻迹 (CONT)」</b>即可发车。
@@ -1095,12 +1228,17 @@ function setPill(cls, text){
 async function send(line, silentTx=false){
   const s = String(line).trim();
   if (!s) return;
-  if (!connected || !writer){
+  const nativeBt = !!window.AndroidBt;
+  if (!connected || (!writer && !nativeBt)){
     if (!silentTx) log('未连接串口，命令未发送：' + s, 'err');
     return;
   }
   try{
-    await writer.write(enc.encode(s + '\n'));
+    if (nativeBt) {
+      if (!window.AndroidBt.send(s)) throw new Error('蓝牙链路未连接');
+    } else {
+      await writer.write(enc.encode(s + '\n'));
+    }
     recAppend('TX', s);
     if (!silentTx) log('→ ' + s, 'tx');
   }catch(e){
@@ -1110,6 +1248,12 @@ async function send(line, silentTx=false){
 }
 
 async function connect(){
+  if (window.AndroidBt){
+    setPill('', '选择车端蓝牙…');
+    log('正在打开 Android 蓝牙设备列表…', 'rx');
+    window.AndroidBt.connect();
+    return;
+  }
   if (!('serial' in navigator)){
     showWarn('<b>当前浏览器不支持 Web Serial</b>：请用 <b>Edge 或 Chrome</b> 打开 <code>' + location.href + '</code>。');
     log('浏览器不支持 Web Serial', 'err');
@@ -1143,6 +1287,14 @@ async function connect(){
 async function disconnect(){
   stopJog(false);
   stopAllArmJogTimers();
+  if (window.AndroidBt){
+    try{ window.AndroidBt.disconnect(); }catch(_){ }
+    connected = false;
+    writer = null;
+    setPill('', '点击连接蓝牙');
+    log('蓝牙已断开', 'rx');
+    return;
+  }
   connected = false;
   try{ if (reader){ await reader.cancel(); reader.releaseLock(); } }catch(_){}
   try{ if (writer){ writer.releaseLock(); } }catch(_){}
@@ -1151,6 +1303,30 @@ async function disconnect(){
   setPill('', '点击连接串口');
   log('串口已断开', 'rx');
 }
+
+/* Android WebView 通过原生蓝牙 SPP 桥接，桌面浏览器仍走 Web Serial */
+window.onNativeBtConnecting = () => setPill('', '蓝牙连接中…');
+window.onNativeBtConnected = (label) => {
+  connected = true;
+  writer = { native: true };
+  hideWarn();
+  setPill('on', '已连接 · 蓝牙');
+  log('蓝牙已连接：' + label + '，等待板子同步 v5.0（寻迹+机械臂）参数…', 'ok');
+  setTimeout(() => { if (connected) send('Q'); }, 450);
+  setTimeout(() => { if (connected) send('Q'); }, 1700);
+};
+window.onNativeBtFailed = (msg) => {
+  connected = false; writer = null;
+  setPill('bad', '连接失败');
+  showWarn('<b>蓝牙连接失败</b>：' + String(msg));
+  log('蓝牙连接失败：' + msg, 'err');
+};
+window.onNativeBtLine = (line) => onLine(String(line));
+window.onNativeBtLost = (why) => {
+  connected = false; writer = null;
+  setPill('bad', '蓝牙已断开');
+  log('蓝牙链路已断开：' + why, 'err');
+};
 
 async function readLoop(){
   const dec = new TextDecoder('utf-8');
@@ -1666,9 +1842,10 @@ function stopAllArmJogTimers(){
 function buildArmCards(){
   const grid = document.getElementById('jointsGrid');
   grid.innerHTML = '';
-  grid.appendChild(createArm360Card(ARM_360[0]));
+  // 上排为左右两节主臂，下排为底座与夹爪，符合实际操控顺序
   grid.appendChild(createArm180Card(ARM_180[0]));
   grid.appendChild(createArm180Card(ARM_180[1]));
+  grid.appendChild(createArm360Card(ARM_360[0]));
   grid.appendChild(createArm360Card(ARM_360[1]));
 }
 
@@ -1682,6 +1859,7 @@ function createArm360Card(j){
       <div><span class="jtitle">${j.name}</span><span class="jport">${j.port} · 360°</span></div>
       <span class="badge b-OFF" id="jbadge-${j.key}">泄力 OFF</span>
     </div>
+    <div class="jhint" aria-label="${j.key} 操作方向"><strong>操作提示</strong><span>${j.key === 'B' ? '左键＝往右转　·　右键＝往左转' : '左键＝张开　·　右键＝夹紧'}</span></div>
     <div class="angle-bar">
       <div class="angle-big" id="jcur-${j.key}">${j.curUs}µs</div>
       <div class="angle-sub" id="jtgt-${j.key}">中位 ${j.stopUs}µs · 偏移 ±${j.speedUs}µs</div>
@@ -1691,7 +1869,7 @@ function createArm360Card(j){
       <button class="jog-stop" id="jstop-${j.key}">■ 停</button>
       <button class="jog-btn" data-arm-jog="${j.key}" data-dir="1">${j.posLabel}</button>
     </div>
-    <div class="nudges n360">
+    <div class="nudges n360 advanced-arm">
       <button data-dir="-1" data-ms="300">-300ms</button>
       <button data-dir="-1" data-ms="120">-120ms</button>
       <button data-dir="-1" data-ms="50">-50ms</button>
@@ -1699,18 +1877,18 @@ function createArm360Card(j){
       <button data-dir="1"  data-ms="120">+120ms</button>
       <button data-dir="1"  data-ms="300">+300ms</button>
     </div>
-    <div class="slider-wrap">
+    <div class="slider-wrap advanced-arm">
       <input type="range" class="p360" id="jspd-r-${j.key}" min="20" max="400" step="10" value="${j.speedUs}">
       <div class="slider-scale"><span>20µs(慢)</span><span id="jspd-v-${j.key}">当前 ±${j.speedUs}µs</span><span>400µs(快)</span></div>
     </div>
-    <div class="lim-row">
+    <div class="lim-row advanced-arm">
       <span>停转零点</span>
       <button class="btn sm" id="jstopm-${j.key}">-5</button>
       <input type="number" id="jstopus-${j.key}" min="1350" max="1650" step="5" value="${j.stopUs}">
       <button class="btn sm" id="jstopp-${j.key}">+5</button>
       <button class="btn sm" id="jstop1500-${j.key}">1500</button>
     </div>
-    <div class="jfoot">
+    <div class="jfoot advanced-arm">
       <label class="chk"><input type="checkbox" id="jauto-${j.key}" ${j.auto ? 'checked' : ''}> 停转后自动泄力</label>
       <button class="btn sm" id="jdet-${j.key}">泄力</button>
     </div>
@@ -1777,6 +1955,7 @@ function createArm180Card(j){
       <div><span class="jtitle">${j.name}</span><span class="jport">${j.port} · 180°</span></div>
       <span class="badge b-OFF" id="jbadge-${j.key}">泄力 OFF</span>
     </div>
+    <div class="jhint" aria-label="${j.key} 操作方向"><strong>操作提示</strong><span>${j.key === 'S' ? '减度数＝回缩　·　加度数＝前伸' : '减度数＝下降　·　加度数＝上升'}</span></div>
     <div class="angle-bar">
       <div class="angle-big" id="jcur-${j.key}">${j.cur}°</div>
       <div class="angle-sub" id="jtgt-${j.key}">目标 ${j.target}°</div>
@@ -1785,22 +1964,22 @@ function createArm180Card(j){
         <button class="btn sm acc" id="jgo-${j.key}">转到</button>
       </div>
     </div>
-    <div class="slider-wrap">
+    <div class="slider-wrap advanced-arm">
       <input type="range" id="jsld-${j.key}" min="${j.min}" max="${j.max}" value="${j.target}">
       <div class="slider-scale"><span id="jsmin-${j.key}">${j.min}°</span><span>松手发送（带过冲）</span><span id="jsmax-${j.key}">${j.max}°</span></div>
     </div>
-    <div class="nudges">
+    <div class="nudges advanced-arm">
       <button data-d="-15">-15°</button><button data-d="-5">-5°</button><button data-d="-1">-1°</button>
       <button data-d="+1">+1°</button><button data-d="+5">+5°</button><button data-d="+15">+15°</button>
     </div>
-    <div class="lim-row">
+    <div class="lim-row advanced-arm">
       <span>限位</span>
       <input type="number" id="jmin-${j.key}" min="0" max="180" value="${j.min}"><span>~</span>
       <input type="number" id="jmax-${j.key}" min="0" max="180" value="${j.max}">
       <button class="btn sm" id="jsetmin-${j.key}">设下限</button>
       <button class="btn sm" id="jsetmax-${j.key}">设上限</button>
     </div>
-    <div class="jfoot">
+    <div class="jfoot advanced-arm">
       <label class="chk"><input type="checkbox" id="jauto-${j.key}" ${j.auto ? 'checked' : ''}> 到位自动泄力</label>
       <button class="btn sm blue" id="jkick-${j.key}">试推 Kick</button>
       <button class="btn sm" id="jdet-${j.key}">泄力</button>
@@ -1889,9 +2068,13 @@ async function applyArmPreset(step, ms, ovr, hold, dly, label){
   }
 }
 
+// 只持久化四个姿态槽。普通调试参数不写入 localStorage，重新打开时回到 v5.0 固化值。
 let armSlots = (() => {
-  try{ const raw = localStorage.getItem(ARM_STORAGE_KEY); if (raw) return JSON.parse(raw); }catch(_){}
-  return [null, null, null, null];
+  try{
+    const raw = localStorage.getItem(ARM_STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) && parsed.length === 4 ? parsed : [null, null, null, null];
+  }catch(_){ return [null, null, null, null]; }
 })();
 function renderArmSlots(){
   const box = document.getElementById('armSlotList');
@@ -1907,7 +2090,7 @@ function renderArmSlots(){
     `;
     row.querySelector('[data-act="save"]').addEventListener('click', () => {
       armSlots[idx] = [ARM_180[0].target, ARM_180[1].target];
-      try{ localStorage.setItem(ARM_STORAGE_KEY, JSON.stringify(armSlots)); }catch(_){}
+      try{ localStorage.setItem(ARM_STORAGE_KEY, JSON.stringify(armSlots)); }catch(_){ }
       renderArmSlots();
       log(`已保存 ${name}: S=${armSlots[idx][0]}°, E=${armSlots[idx][1]}°`, 'arm-c');
     });
@@ -1953,6 +2136,13 @@ document.querySelectorAll('.tab-btn').forEach(b => b.addEventListener('click', (
 document.getElementById('armMidBtn').addEventListener('click', () => { stopAllArmJogTimers(); send('AM'); });
 document.getElementById('armDetachBtn').addEventListener('click', () => { stopAllArmJogTimers(); send('AX'); });
 document.getElementById('armCopyCalBtn').addEventListener('click', copyArmCalibrationReport);
+document.getElementById('armClearSlotsBtn').addEventListener('click', () => {
+  if (!confirm('确认清空四个已保存姿态？')) return;
+  armSlots = [null, null, null, null];
+  try{ localStorage.removeItem(ARM_STORAGE_KEY); }catch(_){ }
+  renderArmSlots();
+  log('已清空全部姿态槽', 'arm-c');
+});
 document.getElementById('armPresetRec').addEventListener('click', () => applyArmPreset(5, 45, 5, 120, 450, '推荐抗卡顿'));
 document.getElementById('armPresetStrong').addEventListener('click', () => applyArmPreset(8, 50, 8, 160, 400, '强力破静摩'));
 document.getElementById('armPresetLegacy').addEventListener('click', () => applyArmPreset(1, 15, 0, 100, 450, '1°慢爬对照'));
@@ -2090,6 +2280,27 @@ window.addEventListener('keydown', e => {
     send('X');
   }
 });
+
+/* ================= 显示主题 ================= */
+function applyTheme(theme){
+  const t = theme === 'light' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = t;
+  const btn = document.getElementById('themeBtn');
+  if (btn) btn.textContent = t === 'light' ? '🌙 黑夜' : '☀️ 白天';
+  if (!window.AndroidBt) try{ localStorage.setItem('heu_console_theme', t); }catch(_){ }
+}
+try{ applyTheme(window.AndroidBt ? 'light' : (localStorage.getItem('heu_console_theme') || 'dark')); }catch(_){ applyTheme('dark'); }
+document.getElementById('themeBtn').addEventListener('click', () => {
+  applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+});
+const mobileArmToggle = document.getElementById('mobileArmToggle');
+if (mobileArmToggle){
+  mobileArmToggle.addEventListener('click', () => {
+    const section = document.getElementById('armSection');
+    const expanded = section.classList.toggle('mobile-arm-expanded');
+    mobileArmToggle.textContent = expanded ? '▴ 收起机械臂高级界面' : '⚙ 展开机械臂高级界面';
+  });
+}
 
 /* ================= 初始化 ================= */
 buildMotorControls();
