@@ -1,4 +1,10 @@
-调参台/串口日志_*.txt
-android/build/
+# 编译中间产物
 build/
+android/build/
+android/html_apk/build/
+
+# 串口日志
 串口日志_*.txt
+
+# 项目内部记忆（仅本地保留，不入库）
+.workbuddy/
